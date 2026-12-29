@@ -75,6 +75,15 @@ module ScriptRunner
     # 曾經把模型改壞的寫法，卡片上提醒
     RISKY = { /\.explode\b/ => '用了炸開（explode），相鄰的面可能併在一起', /\bpushpull\b/ => '用了推拉（pushpull），牆面可能被拉破',
               /\btransform_entities\b/ => '用了 transform_entities，只搬部分面時會把旁邊的面拉歪' }.freeze
+    # 會動到電腦的寫法（檔案、程式、網路、面板本身）。只比對文字，刻意隱藏的寫法擋不住
+    PC = /\b(?:FileUtils|Pathname|Tempfile|Open3|PTY|Process|Socket|TCPSocket|UDPSocket|TCPServer|Net::|OpenURI|URI|Fiddle|Kernel|IO|ENV|ObjectSpace|Dir|ScriptRunner|WeiLayers)\b
+      |\bFile\s*(?:\.|::)\s*(?!(?:basename|extname|dirname|join|exist\?|file\?)(?!\w))\w
+      |(?<![.\w:@$'"])(?:system|exec|spawn|fork|syscall|open|eval|load|trap|at_exit|binding|require_relative)\b(?=\s*[(\s]\s*['"(\w\[%])
+      |(?<![.\w:@$'"])require\b(?!\s*\(?\s*['"](?:json|set)['"])
+      |`[^`\n]+`|%x[({\[<!|]
+      |\.\s*(?:instance_eval|class_eval|module_eval|const_get|binding)\b
+      |\bUI\s*\.\s*openURL|\bSketchup\s*::\s*Http|\bSketchup\s*\.\s*(?:open_file|file_new|quit|send_action|write_default|load|require)\b
+      |\.\s*(?:save|save_as|save_copy|export|import|write_image|save_thumbnail)\b/x
     # 腳本自己要求在最外層執行（在群組裡就停止）；只是讀取 active_path 的不算
     AT_ROOT = /\b(?:raise|stop!)[^\n]*\b(?:if|unless)\b[^\n]*\.active_path\b(?!\s*=[^=])/
     STOPPED = /\A\s*(停止|未完成)/
@@ -149,7 +158,7 @@ module ScriptRunner
         trial = notes.any? { |l| l =~ TRIAL }
         risky = RISKY.select { |k, _| code =~ k }.values
         risky.unshift('會修改模型，但沒有先試算') if code =~ MODIFY && !trial
-        { :risky => risky, :target => target, :root => !guard.nil? || code =~ AT_ROOT ? true : false, :params => params, :trial => code =~ MODIFY && trial ? true : false,
+        { :risky => risky, :pc => code =~ PC ? true : false, :target => target, :root => !guard.nil? || code =~ AT_ROOT ? true : false, :params => params, :trial => code =~ MODIFY && trial ? true : false,
           :paced => code =~ PACED ? true : false }
       end
 
@@ -241,7 +250,7 @@ module ScriptRunner
               @history.first[:id] = id if r[:status] == 'ok'
             end
             # 唯讀與試算可以從「腳本與紀錄」再跑一次
-            @history.first.merge!(it.slice(:params, :root, :target, :paced)).merge!(:sid => id, :key => File.basename(moved), :values => params, :mode => it[:mode], :again => it[:mode] == 'read' || trial ? true : false)
+            @history.first.merge!(it.slice(:params, :root, :target, :paced, :pc)).merge!(:sid => id, :key => File.basename(moved), :values => params, :mode => it[:mode], :again => it[:mode] == 'read' || trial ? true : false)
             r.merge(:mode => it[:mode])
           end
           perform(it[:name], moved, params, it[:trial] ? (trial ? 'trial' : 'real') : nil, paced, after) do |box|
@@ -311,7 +320,8 @@ module ScriptRunner
       # 執行紀錄，只有目前能整次退回的那一筆 :undo 為 true
       def rows
         now = Undo.mark
-        (@history || []).map { |r| r[:step] ? r.merge(:undo => Undo.last?(r, now) && r[:step][1] <= Undo::LIMIT, :deep => r[:step][1] > Undo::LIMIT) : r }
+        # 已用「復原」退掉其中幾步時，還剩幾步就顯示幾步
+        (@history || []).map { |r| r[:step] ? r.merge(:undo => Undo.last?(r, now) && r[:step][1] <= Undo::LIMIT, :deep => r[:step][1] > Undo::LIMIT, :left => Undo.left(r, now)) : r }
       end
 
       # 可以整次退回的紀錄；key 是執行編號
@@ -331,12 +341,24 @@ module ScriptRunner
         [row, File.read(file, :mode => 'r:BOM|UTF-8')]
       end
 
+      # 按一次「復原」退掉的是面板做的哪一步；was、now 是復原前後的標記。整次都退完時標示已復原。回傳說明，不是面板做的就回傳 nil
+      def undo_step(was, now, sec)
+        run, n = was.split(':')
+        return if n.nil? || was == now
+        row = @history.find { |r| r[:step] && r[:step][0] == run }
+        name = row ? row[:script] : '較早的面板修改'
+        rest = now.start_with?("#{run}:") ? now.split(':')[1].to_i : 0
+        text = rest.zero? ? "已復原「#{name}」，這次執行已全部退回" : "已復原「#{name}」的第 #{n} 步，還剩 #{rest} 步"
+        undo_done(row || { :script => name, :time => '時間不明' }, 'ok', text, sec, rest.zero?)
+        text
+      end
+
       # 復原也留一筆紀錄，Claude 才知道模型已經退回
-      def undo_done(row, status, text, sec)
-        row[:undone] = true if status == 'ok'
+      def undo_done(row, status, text, sec, all = true)
+        row[:undone] = true if status == 'ok' && all
         name = "復原_#{row[:script].sub(/\.rb\z/, '')}"
         record(name, "#{Time.now.strftime('%Y%m%d_%H%M%S_%L')}_#{name.gsub(%r{[/\\:\s]+}, '')}.rb", status, "#{row[:script]}（#{row[:time]}）\n#{text}", sec)
-          .tap { @history.first[:desc] = '把一次執行的修改全部退回' }
+          .tap { @history.first[:desc] = all ? '把一次執行的修改全部退回' : '退回一次執行的其中一步' }
       end
 
       def model_info

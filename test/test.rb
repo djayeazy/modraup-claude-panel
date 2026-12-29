@@ -86,8 +86,8 @@ f = blocks
 pl = K.pack_plan(f)
 ok('分類數量', pl[:count] == { '柱' => 2, '梁' => 1, '牆' => 1, '樓板' => 1, '其他' => 1 } && pl[:moved] == 72 && pl[:total] == 96, pl[:count])
 if OLD
-  t = old('*_v1_70_各樓層散面總試算.rb')[:text]
-  ok('和 v1_70 原文結果相同', t.include?('結構方塊 6 組、72 片（柱 2、樓板 1、梁 1、牆 1、其他 1）') && t.include?('散面 96 片、8 組'), t)
+  t = old('*_old_pack.rb')[:text]
+  ok('和 舊版腳本結果相同', t.include?('結構方塊 6 組、72 片（柱 2、樓板 1、梁 1、牆 1、其他 1）') && t.include?('散面 96 片、8 組'), t)
 end
 r = script("r = MK.pack_blocks(MK.floor('B1F'))\nputs MK.pack_text(r)")
 gs = f.definition.entities.to_a.select { |e| K.inst?(e) }
@@ -119,8 +119,8 @@ if OLD
   Sketchup.reset
   _, g = tris
   Sketchup::Entities.thin = (30 / 2.54)**2 * 1.01
-  r = old('*_v1_80_*.rb')
-  ok('和 v1_80 原文結果相同', r[:text].include?('併 24 對、補回 6 對') && K.faces(g.definition.entities).map { |x| [x.vertices.size, x.area.round(5)] }.sort == new_shape, r[:text])
+  r = old('*_old_merge.rb')
+  ok('和 舊版腳本結果相同', r[:text].include?('併 24 對、補回 6 對') && K.faces(g.definition.entities).map { |x| [x.vertices.size, x.area.round(5)] }.sort == new_shape, r[:text])
 end
 Sketchup.reset
 _, g = tris
@@ -170,8 +170,8 @@ ok('fit_pipe 尺寸 114 × 3000', c.is_a?(Hash) && c[:mm] == [114.0, 3000.0], c)
 if OLD
   [nil, true].each do |lose|
     Sketchup.reset; a = pipes; Sketchup::Entities.lose_base = lose; script("MK.clean_pipes(MK.floor('B2F'), ScriptRunner::Kit::Pipes::ALL)"); s1 = shape(a)
-    Sketchup.reset; b = pipes; pipes('B1F'); Sketchup::Entities.lose_base = lose; r = script(File.read(ENV['V23'], :encoding => 'UTF-8')); s2 = shape(b)
-    ok("和 v1_23 原文結果相同（底面#{lose ? '消失' : '保留'}）", s1 == s2 && s1.any? { |x| x[0].is_a?(Array) }, [r[:text], s1, s2])
+    Sketchup.reset; b = pipes; pipes('B1F'); Sketchup::Entities.lose_base = lose; r = script(File.read(ENV['OLD_PIPES'], :encoding => 'UTF-8')); s2 = shape(b)
+    ok("和 舊版腳本結果相同（底面#{lose ? '消失' : '保留'}）", s1 == s2 && s1.any? { |x| x[0].is_a?(Array) }, [r[:text], s1, s2])
   end
 end
 
@@ -305,11 +305,11 @@ ok('門檻只收固定選項', c.config['limits'] == '60,80')
 puts '== v3.4 歷史'
 FileUtils.rm_f(Dir[File.join(CH, 'history', '*')])
 hist = ->(id, ms) { File.write(File.join(CH, 'history', "#{id}.json"), JSON.generate('folder' => '/a/modraup', 'messages' => ms)) }
-hist.('20261225_181048_245', [{ 'role' => 'user', 'text' => '', 'files' => ['a.png'] }, { 'role' => 'user', 'text' => '疊圖位置不對' }])
-hist.('20261225_161920_234', [{ 'role' => 'user', 'text' => '', 'files' => ['b.png'] }])
-hist.('20261225_100000_000', [{ 'role' => 'user', 'text' => '好' }])
+hist.('20260101_181048_245', [{ 'role' => 'user', 'text' => '', 'files' => ['a.png'] }, { 'role' => 'user', 'text' => '疊圖位置不對' }])
+hist.('20260101_161920_234', [{ 'role' => 'user', 'text' => '', 'files' => ['b.png'] }])
+hist.('20260101_100000_000', [{ 'role' => 'user', 'text' => '好' }])
 h = chat.history
-ok('標題與時間', h.map { |x| [x[:title], x[:time]] } == [['疊圖位置不對', '2026-12-25 18:10'], ['附件：b.png', '2026-12-25 16:19'], ['好', '2026-12-25 10:00']], h)
+ok('標題與時間', h.map { |x| [x[:title], x[:time]] } == [['疊圖位置不對', '2026-01-01 18:10'], ['附件：b.png', '2026-01-01 16:19'], ['好', '2026-01-01 10:00']], h)
 
 puts '== v3.4 結構提示'
 tower
@@ -632,7 +632,7 @@ ok('每個功能都有說明', H.items.all? { |g| g[:rows].all? { |r| r.size == 
 mo = over.(old: false); $pick = file.('電氣_v1_00.osk3d'); $box.clear; $yes = 7
 H.run('tool:overlay')
 ok('從總覽執行一樣先試算、要確認', $box.size == 1 && $box[0].include?('要照這個結果修改模型嗎') && mo.entities.length == 1, $box)
-ok('狀態與檢查直接回傳文字', H.run('status').include?('v3.9.0') && H.run('check').include?('外掛版本：3.9.0'))
+ok('狀態與檢查直接回傳文字', H.run('status').include?('v3.10.0') && H.run('check').include?('外掛版本：3.10.0'))
 ok('不在清單上的不執行', (H.run('tool:x') rescue $!.message).include?('沒有這個功能'))
 C.waiting.each { |x| C.withdraw(x[:id]) }
 ok('沒有腳本時說明', H.run('next') == '沒有待執行的腳本')
@@ -1125,6 +1125,55 @@ ok('從紀錄再跑一次', C.history[0][:script] == h[:script] && C.history[0][
 md0 = C.enqueue('改', "MK.op('a') { }"); C.run(md0[:id]); ok('會修改的不能從紀錄再跑', !C.history[0][:again] && begin; C.again(C.history[0][:key]); false; rescue ScriptRunner::Kit::Stop; true; end)
 SR.send(:keep_layout, 'open=1;tab=side;w=320'); ok('右欄位置記得', SR.instance_variable_get(:@layout) == 'open=1;tab=side;w=320')
 SR.send(:keep_layout, '<script>'); ok('不收奇怪的內容', SR.instance_variable_get(:@layout) == 'open=1;tab=side;w=320')
+
+puts '== v3.10.0：會動到電腦的提醒、復原回饋、破圖計數'
+pc = ->(s) { x = C.enqueue('電腦', s); C.skip(x[:id]); x[:pc] }
+hits = ["File.delete('a')", "File.read 'a'", "system('ls')", 'system "ls"', 'puts `ls`', '%x(ls)', "Dir['*']", "require 'net/http'", "require_relative 'a'", "FileUtils.rm_rf('a')", "eval('1')", "IO.popen('ls')",
+        "open('a')", "load 'a.rb'", "Kernel.exec('a')", "ENV['HOME']", "Object.const_get('File')", "UI.openURL('http://a')", 'm.save', "m.save_as('a')", 'ScriptRunner.undo_one', "Sketchup.send_action('a')", '::File.write("a", "b")']
+bad = hits.reject { |s| pc.(s) }; ok('讀寫檔案、執行程式、連網都會標示', bad.empty?, bad)
+fine = ["puts File.basename(m.path)", "File.extname(x)", "MK.data('梁表')", "x.map(&:to_f).inject(:+)", "m.definitions.load(x)", "x.send(:+, 1)", "puts '系統 system 說明'", "# File.delete('a')\nputs 1", "MK.op('a') { }", "require 'json'", "x.open?", 'profile = 1; puts profile']
+bad = fine.select { |s| pc.(s) }; ok('一般查詢與修改不誤報', bad.empty?, bad)
+x = C.enqueue('讀檔', "puts File.exist?('/x') ? File.read('/x') : 0"); C.run(x[:id]); h = C.history[0]
+ok('紀錄也帶標示', h[:pc] == true && h[:again], h)
+n = C.history.size; SR.instance_variable_set(:@pending, false)
+SR.send(:rerun_log, 'key' => h[:key], 'values' => {}); w = C.waiting.find { |i| i[:name].start_with?('讀檔') }
+ok('沒看過警告就不直接再跑，放回待執行', C.history.size == n && w && SR.instance_variable_get(:@message).include?('動到電腦'), SR.instance_variable_get(:@message)); C.skip(w[:id])
+SR.send(:rerun_log, 'key' => h[:key], 'values' => {}, 'pc' => true); ok('看過警告就照常再跑', C.history[0][:script].start_with?('讀檔') && C.history[0][:status] == 'ok', C.history[0])
+
+Sketchup.reset; mo = Sketchup.active_model
+Sketchup.define_singleton_method(:send_action) { |a| { 'editUndo:' => :undo, 'editRedo:' => :redo }[a].then { |z| z ? (active_model.send(z); true) : false } }
+def UI.start_timer(_, _r = false) = yield
+keep = SR.instance_variable_get(:@chat); SR.instance_variable_set(:@chat, panel); SR.instance_variable_set(:@pending, false)
+msg = -> { SR.instance_variable_get(:@message) }
+script("MK.op('甲') { }\nMK.op('乙') { }"); it = C.history[0]
+SR.undo_one; ok('退一步會說退了哪支、還剩幾步', msg.().include?('第 2 步，還剩 1 步') && C.history[0][:script].start_with?('復原_') && !it[:undone] && panel.messages.last['text'].include?('還剩 1 步'), [msg.(), C.history[0]])
+rw = C.rows.find { |r| r[:step] == it[:step] }; ok('退掉一步後仍可整次復原剩下的', rw[:undo] && rw[:left] == 1, rw)
+SR.undo_one; ok('退完標示已復原', msg.().include?('全部退回') && it[:undone] && !SR.instance_variable_get(:@pending), msg.())
+script("MK.op('丙') { }\nMK.op('丁') { }\nMK.op('戊') { }"); it = C.history[0]; SR.undo_one; SR.undo_run(it[:step][0])
+ok('先退一步再整次復原，步數正確', it[:undone] && panel.messages.last['text'].include?('已退回 2 步') && UN.mark == '', panel.messages.last)
+gm = mo.entities.add_group; real = Sketchup.method(:send_action).unbind.bind(Sketchup)
+Sketchup.define_singleton_method(:send_action) { |_| mo.entities.drop(gm); true } # 模擬模型的復原只退標記，這裡自己移掉
+SR.undo_one; Sketchup.define_singleton_method(:send_action, real)
+ok('手動修改也說明', msg.().include?('不是面板做的'), msg.())
+SR.undo_one; ok('沒有可退的不說已復原', msg.().include?('看不出模型有變') && !SR.instance_variable_get(:@pending), msg.())
+SR.instance_variable_set(:@message, ''); SR.instance_variable_set(:@chat, keep)
+
+# 每組兩片面，回傳重疊對數；座標 mm
+ov = lambda do |a, b, *args|
+  Sketchup.reset; f = Build.floor('B1F'); [a, b].each_with_index { |q, i| Build.face(Build.sub(f, "片#{i}").definition.entities, q, 0.1) }
+  K.overlap_count(f, *args)
+end
+sq = ->(x, y, z, w = 1000) { [[x, y, z], [x + w, y, z], [x + w, y + w, z], [x, y + w, z]] }
+ok('同向重疊算一對', ov.(sq.(0, 0, 0), sq.(500, 500, 0)) == 1)
+ok('反向貼合不算', ov.(sq.(0, 0, 0), sq.(500, 500, 0).reverse).zero?)
+ok('邊碰邊、差 10 mm、離開都不算', [sq.(1000, 0, 0), sq.(0, 0, 10), sq.(5000, 0, 0)].all? { |q| ov.(sq.(0, 0, 0), q).zero? })
+ell = [[0, 0, 0], [3000, 0, 0], [3000, 1000, 0], [1000, 1000, 0], [1000, 3000, 0], [0, 3000, 0]]
+ok('只有外框重疊不算（L 形缺口）', ov.(ell, sq.(1500, 1500, 0)).zero? && ov.(ell, sq.(500, 500, 0)) == 1)
+ok('直立面也算', ov.([[0, 0, 0], [1000, 0, 0], [1000, 0, 1000], [0, 0, 1000]], [[500, 0, 200], [1500, 0, 200], [1500, 0, 800], [500, 0, 800]]) == 1)
+ok('可以限定範圍', ov.(sq.(0, 0, 0), sq.(500, 500, 0), [50, 50], [60, 60]).zero?)
+Sketchup.reset; f = Build.floor('B1F'); [0, 1].each { |i| g = Build.sub(f, i.zero? ? '板' : '板_原圖'); Build.face(g.definition.entities, sq.(0, 0, 0), 0.1) }
+ok('略過原圖群組', K.overlap_count(f).zero?)
+r = script("f = MK.floor('B1F'); puts MK.overlap_count(f)"); ok('腳本可用、算唯讀', r[:text] == '0' && C.history[0][:mode] == 'read', r)
 
 puts "\n共 #{$n} 項，失敗 #{$bad} 項"
 exit($bad.zero?)

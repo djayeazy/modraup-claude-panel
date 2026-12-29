@@ -69,7 +69,7 @@ module ScriptRunner
         Sketchup.active_model.layers.to_a.map { |l| Kit.u(l.name) }
       end
 
-      # 同一路徑載入過時，ModraUp 會傳回同一個定義（2026-12-26 實測）；若是模型原有的，或是試算取消後已失效的，改從暫存副本再讀一次
+      # 同一路徑載入過時，ModraUp 會傳回同一個定義（實測）；若是模型原有的，或是試算取消後已失效的，改從暫存副本再讀一次
       def fetch(defs)
         before = defs.to_a
         d = defs.load(@path)

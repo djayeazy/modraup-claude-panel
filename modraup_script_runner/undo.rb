@@ -4,7 +4,7 @@ module ScriptRunner
   module Undo
     DICT = 'ClaudePanel'
     KEY = 'step'
-    # ModraUp 只保留最近 100 步（2026-12-29 實測：106 步只退回 100 步，模型停在中間）
+    # ModraUp 只保留最近 100 步（實測：106 步只退回 100 步，模型停在中間）
     LIMIT = 100
     # 等標記改變的次數與間隔（秒）；大的步驟會佔住 ModraUp，計時器在它做完後才跑
     TRIES = 40
@@ -25,18 +25,43 @@ module ScriptRunner
         raise Kit::Stop, '此版 ModraUp 不能從面板復原，請用 ModraUp 的 Cmd+Z'
       end
 
-      # 模型是不是正好停在這次執行的最後一步；是才顯示「復原這次執行」
+      # 模型是不是停在這次執行裡（後面沒有別的修改）；是才顯示「復原這次執行」
       def last?(row, now = mark)
-        !row[:undone] && !row[:step].nil? && now == row[:step].join(':')
+        !row[:undone] && left(row, now) > 0
+      end
+
+      # 這次執行還有幾步沒退；模型不是停在這次執行裡就是 0
+      def left(row, now = mark)
+        run, n = now.split(':')
+        row[:step] && row[:step][0] == run ? n.to_i : 0
       end
 
       # 退到這次執行之前，結束時交出 [狀態, 說明]。每退一步交還給 ModraUp，更新畫面後再退下一步
       def run(row, tell, &done)
-        run, total = row[:step]
+        run = row[:step][0]
+        total = left(row)
         back(run, total, 0, tell, done)
       end
 
+      # 退一步，結束時交出 :mark（面板做的步驟）、:size（其他修改）或 nil（看不出有變）
+      def one(&done)
+        was = mark
+        size = Kit.model_size
+        fire('Undo')
+        look(was, size, TRIES / 2, done)
+      end
+
       private
+
+      def look(was, size, left, done)
+        UI.start_timer(GAP, false) do
+          if mark != was then done.call(:mark)
+          elsif Kit.model_size != size then done.call(:size)
+          elsif left <= 1 then done.call(nil)
+          else look(was, size, left - 1, done)
+          end
+        end
+      end
 
       def back(run, total, n, tell, done)
         was = mark

@@ -82,7 +82,7 @@ function fields(i,c,used){const v=vals[i.id]=vals[i.id]||{...used};if(!i.params|
 function gate(i,c,word,run,extra){const m=S.model,leave=!!(i.root&&m.editing),bad=!!(i.target&&!m.name.normalize().startsWith(i.target.normalize())),why=[];
 if(bad){why.push('模型不符');c.append(el('div','warn','這支腳本是給「'+i.target+'」開頭的模型，目前開的是「'+m.name+'」。'))}
 if(leave)c.append(el('div','warn','正在編輯「'+m.editing+'」。執行前會先離開群組，選取會取消。'));
-if(i.mode==='modify'&&!i.trial&&m.dirty)why.push('尚未存檔');if(extra)why.push(extra);
+if(i.pc){why.push('可能會動到電腦');c.append(el('div','warn','⚠ 這支腳本可能會動到電腦（檔案、程式或網路），試算也不會還原。不是你要求的就不要執行；不確定請先問 Claude 它要做什麼。'))}if(i.mode==='modify'&&!i.trial&&m.dirty)why.push('尚未存檔');if(extra)why.push(extra);
 const k=word+why.join()+leave+i.id,ask=why.length&&sure.has(k),t=(leave?'離開群組並':'')+word;
 const g=btn(ask?why.join('、')+'，仍要'+t:t,ask?'go sure':'go',()=>{if(why.length&&!sure.has(k)){sure.add(k);draw();return}sure.delete(k);run(leave)});g.disabled=S.busy||i.mode==='bad';return g}
 // 試算成功後的正式執行鍵；參數、模型和試算時不同就要重新試算
@@ -109,10 +109,10 @@ let und=null;const undoing=p=>{und=p;actLine()};
 const halt=()=>{act('halt');if(S.progress)S.progress.stopping=true;actLine()};
 function busyCard(x){const c=el('div','card');c.append(el('span','tag '+x.mode,'執行中'),el('div','name',x.name),el('div','prog'));return c}
 function card(x){if(S.running===x.id)return busyCard(x);const live=S.queue.find(q=>q.id===x.id),c=el('div','card'),st=x.status==='waiting'?(live?'':'gone'):x.status;let v;
-c.append(el('span','tag '+(st||x.mode),st?stt({...x,status:st}):MODE[x.mode]),el('div','name',x.name));if(!st&&x.updated)c.append(el('div','warn','內容已更新為 drafts 的新版'));v=btn(open.has(x.id)?'收起程式碼':'看程式碼','',()=>toggle(x.id));
+c.append(el('span','tag '+(st||(x.pc?'modify':x.mode)),st?stt({...x,status:st}):MODE[x.mode]+(x.pc?'，可能會動到電腦':'')),el('div','name',x.name));if(!st&&x.updated)c.append(el('div','warn','內容已更新為 drafts 的新版'));v=btn(open.has(x.id)?'收起程式碼':'看程式碼','',()=>toggle(x.id));
 if(!st)runRow(live,c,x.values).append(v);else{const r=el('div','row');if(st!=='replaced'&&x.src&&x.mode!=='bad'){
 // 唯讀和試算的直接再跑；會修改的先放回待執行，再由使用者按「執行」
-if(x.mode==='read'||x.trial){const w=fields(x,c,x.values);if(st==='ok'&&x.phase==='trial'){const y=approveBtn(x,c,w);if(y)r.append(y)}const a=gate(x,c,x.trial?'重新試算':'再跑一次',leave=>act('rerun',{id:x.id,values:w,leave}));a.classList.remove('go');r.append(a)}
+if(x.mode==='read'||x.trial){const w=fields(x,c,x.values);if(st==='ok'&&x.phase==='trial'){const y=approveBtn(x,c,w);if(y)r.append(y)}const a=gate(x,c,x.trial?'重新試算':'再跑一次',leave=>act('rerun',{id:x.id,values:w,leave,pc:!!x.pc}));a.classList.remove('go');r.append(a)}
 else{const k='re'+x.id,two=st==='ok'&&sure.has(k),a=btn(two?'已經改過一次，仍要放回待執行':'再跑一次','',()=>{if(st==='ok'&&!sure.has(k)){sure.add(k);draw();return}sure.delete(k);act('rerun',{id:x.id,values:x.values})});a.disabled=S.busy;r.append(a)}}if(st==='ok'&&x.mode==='modify'&&x.phase!=='trial'&&S.model.dirty&&S.unsaved)r.append(saveBtn(x.id),backupBtn());r.append(v);c.append(r)}if(open.has(x.id))c.append(el('pre','',x.src));return c}
 const CFG={model_s:['model',[['','預設模型'],['fable','Fable'],['opus','Opus'],['sonnet','Sonnet'],['haiku','Haiku']]],effort:['effort',[['','預設深度'],['low','低'],['medium','中'],['high','高'],['xhigh','很高'],['max','最高']]],mode:['mode',[['default','每次詢問'],['acceptEdits','自動改檔'],['plan','先規劃'],['auto','自動']]]};
 Object.entries(CFG).forEach(([id,[k,o]])=>{const e=$(id);o.forEach(([v,t])=>{const x=el('option','',t);x.value=v;e.append(x)});e.onchange=()=>act('config',{key:k,value:e.value})});
@@ -204,16 +204,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});document.ad
 let pick='';const nt=t=>(t||'').replace(/^檔名\s*[：:].*\n?/,'')||'（腳本沒有寫說明）',hm=t=>(t||'').replace(/^\d{4}-(\d\d-\d\d \d\d:\d\d).*$/,'$1');
 function line2(k,name,time,cls,state,desc){const on=pick===k,a=el('article',on?'it on':'it'),t=btn('','il',()=>{pick=on?'':k;draw()}),x=el('span','i1'),y=el('span','i2'),n=el('span','name',name);t.setAttribute('aria-expanded',on);
 x.append(n,el('span','tm',time));y.append(el('span',cls,state));if(!on)y.append('｜'+(desc||'（腳本沒有寫說明）'));t.append(x,y);a.append(t);if(!on)return[a];const w=el('div','iw');a.append(w);return[a,w]}
-function queueRow(i){const k=i.id,s=k+'src',[a,w]=line2(k,i.name,hm(i.time),i.mode==='modify'?'warnc':i.mode,MODE[i.mode]+(i.paced===false&&i.mode==='modify'?'，中途不能停止':''),i.desc);if(!w)return a;
+function queueRow(i){const k=i.id,s=k+'src',[a,w]=line2(k,i.name,hm(i.time),i.mode==='modify'||i.pc?'warnc':i.mode,MODE[i.mode]+(i.pc?'，可能會動到電腦':'')+(i.paced===false&&i.mode==='modify'?'，中途不能停止':''),i.desc);if(!w)return a;
 w.append(el('div','note',nt(i.note)+'\n'+(i.chat?'來自對話':'queue 資料夾的檔案')));runRow(i,w).append(btn(open.has(s)?'收起程式碼':'看程式碼','',()=>toggle(s)));if(open.has(s))w.append(el('pre','',i.src));return a}
 function histRow(x){const can=x.id&&(S.trials||{})[x.id],[a,w]=line2('h'+x.time+x.script,x.script,hm(x.time)+'・'+x.seconds+' 秒',x.status,stt(x)+(can&&can.ok?'，可正式執行':'')+(x.undone?'，已復原':''),x.desc);if(!w)return a;
-w.append(el('div','note',nt(x.note||x.desc)));if(can){const y=approveBtn({id:x.id,mode:'modify',root:true},w),r=el('div','row');if(y){r.append(y);w.append(r)}}
-if(x.undo){const k='undo'+x.step[0],two=sure.has(k),b=btn((two?'確定退回 ':'復原這次執行（')+x.step[1]+(two?' 步':' 步）'),two?'go sure':'',()=>{if(!sure.has(k)){sure.add(k);draw();return}sure.delete(k);call('undo_run',x.step[0]);draw()}),r=el('div','row');b.disabled=S.busy;r.append(b);w.append(r)}
+w.append(el('div','note',nt(x.note||x.desc)));if(can){const y=approveBtn({id:x.id,mode:'modify',root:true,pc:x.pc},w),r=el('div','row');if(y){r.append(y);w.append(r)}}
+if(x.undo){const k='undo'+x.step[0],two=sure.has(k),b=btn((two?'確定退回 ':'復原這次執行（')+(x.left||x.step[1])+(two?' 步':' 步）'),two?'go sure':'',()=>{if(!sure.has(k)){sure.add(k);draw();return}sure.delete(k);call('undo_run',x.step[0]);draw()}),r=el('div','row');b.disabled=S.busy;r.append(b);w.append(r)}
 else if(x.deep&&!x.undone)w.append(el('div','warn','這次共 '+x.step[1]+' 步，超過 ModraUp 的復原上限 100 步，不能整次復原。要退回請不要存檔，重新開啟執行前的檔案或備份。'));
-else if(x.step&&!x.undone)w.append(el('div','note','不能整次復原：後面又執行過別的修改、已退回部分步驟，或目前開的是別的模型。'));
-if(x.again&&!can){const i={...x,id:'log'+x.key},v=fields(i,w,x.values),r=el('div','row'),g=gate({...i,trial:true},w,x.mode==='read'?'再跑一次':'重新試算',leave=>act('rerun_log',{key:x.key,values:v,leave}));g.classList.remove('go');r.append(g);w.append(r)}
+else if(x.step&&!x.undone)w.append(el('div','note','目前不能整次復原：可能已經用「復原」或 Cmd+Z 退掉、後面又執行過別的修改，或開的是別的模型。'));
+if(x.again&&!can){const i={...x,id:'log'+x.key},v=fields(i,w,x.values),r=el('div','row'),g=gate({...i,trial:true},w,x.mode==='read'?'再跑一次':'重新試算',leave=>act('rerun_log',{key:x.key,values:v,leave,pc:!!x.pc}));g.classList.remove('go');r.append(g);w.append(r)}
 w.append(el('pre','',x.output||'（沒有輸出）'));return a}
-function draw(){const s=S;if(!$('v0').hidden){const b=$('log');spot={top:b.scrollTop,near:b.scrollHeight-b.scrollTop-b.clientHeight<80}}$('model').textContent=s.model.name;$('dirty').textContent=s.model.dirty?'有未存檔的變更':'';saves();$('msg').textContent=s.message||'';
+function draw(){const s=S;if(!$('v0').hidden){const b=$('log');spot={top:b.scrollTop,near:b.scrollHeight-b.scrollTop-b.clientHeight<80}}$('model').textContent=s.model.name;$('dirty').textContent=s.model.dirty?'有未存檔的變更':'';saves();$('msg').textContent=s.message||'';$('msg').style.color=/^已復原/.test(s.message||'')?'var(--ok)':'';
 [0,1].forEach(i=>{$('t'+i).setAttribute('aria-selected',tab===i);$('v'+i).hidden=tab!==i});const other=s.queue.filter(q=>!q.chat);$('t1').textContent='腳本與紀錄'+(other.length?'（'+other.length+'）':'');chat();
 $('qh').textContent='待執行（'+s.queue.length+'）';$('ver').textContent='v'+s.version+'｜'+s.base;const q=$('queue');q.replaceChildren();if(s.busy&&s.progress){const c=busyCard({mode:'read',name:'正在分段執行腳本'});c.append(btn('停止腳本','',halt));q.append(c)}if(!s.queue.length)q.append(el('p','empty','沒有待執行的腳本。放進 queue 資料夾的 .rb 也會出現在這裡。'));
 s.queue.forEach(i=>q.append(queueRow(i)));

@@ -36,7 +36,7 @@ module ScriptRunner
       end
 
       # 每次執行在第一個操作之前，把所有物件在操作外列一次（1FL 22 萬個約 0.2 秒）。
-      # 第一次列出若在操作裡、操作又被取消，之後再列同一層會慢幾千倍（2026-12-27 實測 v1_84）
+      # 第一次列出若在操作裡、操作又被取消，之後再列同一層會慢幾千倍（實測）
       def warm(limit = 5)
         return if @warm
         @warm = true
@@ -333,7 +333,7 @@ module ScriptRunner
         end
       end
 
-      # 依尺寸（m）分類，v1_71 規則
+      # 依尺寸（m）分類
       def classify(size)
         dx, dy, dz = size
         long, short = [dx, dy].max, [dx, dy].min
@@ -440,7 +440,7 @@ module ScriptRunner
         cut
       end
 
-      # 會修改模型：一個定義一步操作，逐對刪斜邊並確認長出面積相符的面，被丟掉的照原座標補回；不符就取消這個定義（v1_80 規則）
+      # 會修改模型：一個定義一步操作，逐對刪斜邊並確認長出面積相符的面，被丟掉的照原座標補回；不符就取消這個定義
       # 回傳 { :pairs, :merged, :patched, :skipped, :extra, :error }，error 為 nil 表示成功
       # expect 給試算的對數，不同就不改
       def merge_tris(defn, scale = 1.0, title = '三角面併四邊形', expect = nil)

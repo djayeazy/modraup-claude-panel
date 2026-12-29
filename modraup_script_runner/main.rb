@@ -41,12 +41,15 @@ module ScriptRunner
       nil
     end
 
+    PC_WARN = '這支腳本可能會動到電腦（檔案、程式或網路），試算也不會還原。不是你要求的就不要執行。'
+
     # 沒有面板時的備用方式：跳視窗確認後執行第一支
     def run_next
       it = Core.waiting.first
       return puts('Claude 面板：沒有待執行的腳本') unless it
       return puts('Claude 面板：此版 ModraUp 沒有確認視窗，基於安全不執行') unless ui?(:messagebox)
       kind = it[:mode] == 'modify' ? '會修改模型' : '未偵測到修改指令'
+      kind += "\n注意：#{PC_WARN}" if it[:pc]
       dirty = Core.model_info[:dirty] ? "\n注意：模型有未存檔的變更" : ''
       ans = UI.messagebox("要執行這支腳本嗎？\n\n#{it[:name]}\n#{kind}#{dirty}\n\n#{it[:note]}", defined?(MB_YESNO) ? MB_YESNO : 4)
       return puts('Claude 面板：未執行，檔案留在 queue') unless ans == (defined?(IDYES) ? IDYES : 6)
@@ -132,12 +135,26 @@ module ScriptRunner
       tool(:split, id)
     end
 
-    # 面板上方「復原」鈕：退一步，和 ModraUp 的 Cmd+Z 相同
+    # 面板上方「復原」鈕：退一步，和 ModraUp 的 Cmd+Z 相同。退完說明退掉了什麼
     def undo_one
       return if Core.busy? || @pending
+      raise Kit::Stop, '沒有開啟模型' unless Sketchup.active_model
       Core.stale!
-      Undo.fire('Undo')
+      @message = ''
+      unless ui?(:start_timer)
+        Undo.fire('Undo')
+        return @message = '已送出復原一步，請看模型確認'
+      end
+      was = Undo.mark
+      t = Time.now
+      @pending = true
+      @running = 'undo'
+      @busy_since = (t.to_f * 1000).round
+      refresh
+      Undo.one { |kind| undone_one(kind, was, Time.now - t) }
     rescue Kit::Stop => e
+      @pending = false
+      @busy_since = @running = nil
       @message = e.message
     end
 
@@ -152,7 +169,7 @@ module ScriptRunner
       @running = 'undo'
       t = Time.now
       @busy_since = (t.to_f * 1000).round
-      @out.add('mark', "▶ 復原 #{row[:script]}，共 #{row[:step][1]} 步\n")
+      @out.add('mark', "▶ 復原 #{row[:script]}，共 #{Undo.left(row)} 步\n")
       refresh
       Undo.run(row, lambda { |n, all| undo_progress(n, all) }) do |status, text|
         begin
@@ -174,6 +191,21 @@ module ScriptRunner
     end
 
     private
+
+    def undone_one(kind, was, sec)
+      text = Core.undo_step(was, Undo.mark, sec) if kind == :mark
+      if text
+        @edits = [@edits.to_i - 1, 0].max if text.include?('全部退回')
+        @watch.check(true)
+        @chat.note(text)
+      end
+      @message = text || (kind ? '已復原一步（不是面板做的修改）' : '已送出復原，但看不出模型有變。可能退的是改顏色、移動這類修改，或已經沒有可復原的步驟，請看模型確認')
+      @out.add('mark', "■ #{@message}\n")
+    ensure
+      @pending = false
+      @busy_since = @running = nil
+      refresh
+    end
 
     def undo_progress(n, all)
       return unless @dialog && @dialog.visible?
@@ -459,6 +491,7 @@ module ScriptRunner
       return if Core.busy? || @pending
       it = @chat.rerun(a['id'].to_s)
       @chat.remember(it[:id], a['values']) if it
+      return if it && careful(it, a)
       execute(it[:id], a['values'], a['leave'] == true) if it && (it[:mode] == 'read' || it[:trial]) && !it[:changed]
     end
 
@@ -473,7 +506,15 @@ module ScriptRunner
         @message = "drafts 裡的「#{row[:script]}」有新版，已放到待執行，看過再按"
         return
       end
+      return if careful(it, a)
       execute(it[:id], a['values'], a['leave'] == true)
+    end
+
+    # 舊卡片沒有「會動到電腦」的標示；按的人沒看過警告時，先放回待執行，不直接跑
+    def careful(it, a)
+      return false if !it[:pc] || a['pc'] == true
+      @message = "「#{it[:name]}」可能會動到電腦，已放回待執行，看過警告再按"
+      true
     end
 
     def skip(id)

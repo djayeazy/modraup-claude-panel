@@ -98,6 +98,20 @@ module ScriptRunner
         out
       end
 
+      # 唯讀：疊在同一平面、朝同一方向的面有幾對（破圖的來源）。lo、hi 給範圍（公尺，只看 X、Y），不給就查整個 root。
+      # 朝反方向的多半是兩個實體貼合，不算。只算面內真的重疊的，邊碰邊、只有外框重疊都不算。
+      # 修改前後各量一次，變多就在 MK.op 裡 raise。opt：:tol 同平面容許 m、:min 外框重疊至少 m²、:skip 略過的圖層
+      def overlap_count(root, lo = nil, hi = nil, opt = {})
+        o = { :tol => 0.003, :min => 0.01, :skip => /原圖|待刪除|停用|暫藏/ }.merge(opt)
+        list = world_faces(root) do |x|
+          x[:area] >= o[:min] && x[:path].drop(1).none? { |n| n =~ o[:skip] } && layer(x[:f]) !~ o[:skip] &&
+            (lo.nil? || (0..1).all? { |i| x[:hi][i] >= lo[i] - 0.5 && x[:lo][i] <= hi[i] + 0.5 })
+        end
+        list.each_with_index { |x, i| x[:i] = i }
+        ix = rect_index(list)
+        list.sum { |a| ix.near(a[:lo], a[:hi], 0.001).count { |b| b[:i] > a[:i] && stacked?(a, b, o) } }
+      end
+
       # 唯讀：一組面的開口邊，切開 T 形接點後串成封閉環。t 為這些面所在群組的 transformation，tol 為 mm
       # :loops 每筆 { :pts 群組內座標的點, :world 公尺, :area m², :normal, :flat 是否同一平面, :level 是否水平, :z }
       # :open 串不起來的段 [{ :world, :len }]。整片面的外緣也是開口邊，要不要補由呼叫的人判斷
@@ -242,12 +256,12 @@ module ScriptRunner
         plan
       end
 
-      # 會修改模型：刪 hidden_plan 找到的虛線，兩片合成一片（v3.6.2，1FL 實測）。自己分步提交，不要包 MK.op。
+      # 會修改模型：刪 hidden_plan 找到的虛線，兩片合成一片。自己分步提交，不要包 MK.op。
       # 一般邊每 per 條一步、附近面積要不變（1 mm²）；細長面每 per/10 條一步、每條最多少 loose cm²。
       # ModraUp 把兩片都丟掉時照合併後外框自己補一片；不符的那步取消、對半找出問題邊跳過；一般不過的改用細長規則再試。
       # 「# 模式：試算」的試算那次只回傳分類，不刪。結果 { :plan, :count, :skipped => [原因], :area => [前, 後] m², :lost => cm², :sec => 刪邊秒數 }
       # 給區塊就分段執行（可看進度、可停止），全部做完後把結果交給區塊；不給區塊就一次做完並回傳結果，中途不能停。
-      # 後面積由各步核對過的差額累計。提交後不可再列出整層：ModraUp 會逐一搜尋 ID，2FL 要 30 分鐘以上（2026-12-27 取樣）
+      # 後面積由各步核對過的差額累計。提交後不可再列出整層：ModraUp 會逐一搜尋 ID，大樓層要 30 分鐘以上
       def merge_hidden(ents, scale = 1.0, opt = {}, &blk)
         raise ArgumentError, 'MK.merge_hidden 自己分步提交，不要放在 MK.op 或 MK.dry 裡' if @in_op
         raise ScriptError, 'MK.merge_hidden 有區塊時要寫在最外層，不能放在 MK.each_step 的某一段裡' if blk && !@body
@@ -256,7 +270,7 @@ module ScriptRunner
         plan = hidden_plan(all, scale, o)
         r = { :plan => plan, :count => Hash.new(0), :skipped => [], :area => nil, :lost => 0.0, :sec => 0.0 }
         if @trial
-          # 失敗的步驟會對半再試，實際步數約為批數的兩倍（2026-12-29：56 批做了 106 步）
+          # 失敗的步驟會對半再試，實際步數約為批數的兩倍（實測：56 批做了 106 步）
           @planned += 2 * ((plan[:normal].size / o[:per].to_f).ceil + (plan[:slim].size / [o[:per] / 10, 1].max.to_f).ceil)
           blk.call(r) if blk
           return r
@@ -439,6 +453,31 @@ module ScriptRunner
 
       def minus(a, b)
         [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+      end
+
+      # 兩片面同平面、同方向，而且面內有重疊：在重疊範圍畫幾條掃描線，兩片在同一條線上都有的區段超過 1 mm 就是
+      def stacked?(a, b, o)
+        n = a[:normal]
+        return false if dot(n, b[:normal]) < 0.9999 || dot(n, minus(b[:loops][0][0], a[:loops][0][0])).abs > o[:tol]
+        lo, hi = (0..2).map { |i| [a[:lo][i], b[:lo][i]].max }, (0..2).map { |i| [a[:hi][i], b[:hi][i]].min }
+        u, v = (0..2).sort_by { |i| n[i].abs }.first(2)
+        w, h = hi[u] - lo[u], hi[v] - lo[v]
+        return false if w <= 0 || h <= 0 || w * h / [n.map(&:abs).max, 0.1].max < o[:min]
+        [0.031, 0.173, 0.337, 0.519, 0.683, 0.829, 0.967].any? do |k|
+          p, q = [a, b].map { |x| spans(x[:loops], u, v, lo[v] + h * k) }
+          p.any? { |s, e| q.any? { |s2, e2| [e, e2].min - [s, s2].max > 0.001 } }
+        end
+      end
+
+      # 掃描線落在面內的區段；內環也算交點，所以洞裡不算
+      def spans(loops, u, v, y)
+        cut = loops.flat_map do |pts|
+          pts.each_index.map do |i|
+            p, q = pts[i], pts[(i + 1) % pts.size]
+            p[u] + (q[u] - p[u]) * (y - p[v]) / (q[v] - p[v]) if (p[v] > y) != (q[v] > y)
+          end.compact
+        end
+        cut.sort.each_slice(2).select { |s| s.size == 2 }
       end
 
       # 多邊形法線，長度為面積的兩倍；先減去第一點，避免座標很大時失準

@@ -652,7 +652,7 @@ module ScriptRunner
 
     def card(item, src)
       { 'id' => item[:id], 'name' => item[:name], 'mode' => item[:mode], 'src' => src, 'status' => 'waiting',
-        'target' => item[:target], 'root' => item[:root], 'params' => item[:params], 'trial' => item[:trial], 'paced' => item[:paced], 'risky' => item[:risky] }
+        'target' => item[:target], 'root' => item[:root], 'params' => item[:params], 'trial' => item[:trial], 'paced' => item[:paced], 'risky' => item[:risky], 'pc' => item[:pc] }
     end
 
     def push(role, text, extra = {})
