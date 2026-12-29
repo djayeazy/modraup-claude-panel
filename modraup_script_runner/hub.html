@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>Claude 功能總覽</title><style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--ink:#1d2430;--sub:#5d6878;--line:#dde2ea;--go:#1f5fd0;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#1c2027;--card:#262b34;--ink:#e8ecf2;--sub:#a3adbc;--line:#3a4250;--go:#5b93f5;--bad:#ff8f87}}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;display:flex;flex-direction:column}
+#list{flex:1;overflow:auto;padding:4px 12px 12px}h2{font-size:12px;font-weight:600;color:var(--sub);margin:14px 2px 6px}
+.g{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+button{display:block;width:100%;font:inherit;color:inherit;text-align:left;background:none;border:0;padding:8px 12px;cursor:pointer}button+button{border-top:1px solid var(--line)}
+button:hover{background:var(--bg)}button:focus-visible{outline:2px solid var(--go);outline-offset:-2px}
+b{display:block;font-weight:600}small{display:block;color:var(--sub);font-size:12px}
+#msg{padding:10px 14px;border-top:1px solid var(--line);background:var(--card);white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;font-size:13px}#msg:empty{display:none}#msg.bad{color:var(--bad)}
+</style></head><body><div id="list"></div><div id="msg" role="status"></div><script>
+const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e};
+function list(gs){$('list').replaceChildren(...gs.flatMap(g=>{const d=el('div',null,'g');g.rows.forEach(([id,n,tip])=>{const b=el('button');b.type='button';b.append(el('b',n),el('small',tip));b.onclick=()=>{say(id==='check'?'檢查中…':'');sketchup.go(id)};d.append(b)});return [el('h2',g.title),d]}))}
+function say(t,bad){$('msg').textContent=t;$('msg').className=bad?'bad':''}
+window.addEventListener('load',()=>{if(window.sketchup&&sketchup.ready)sketchup.ready()});
+</script></body></html>

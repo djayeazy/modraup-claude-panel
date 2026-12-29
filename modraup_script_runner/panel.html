@@ -1,0 +1,289 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>Claude 面板</title><style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--ink:#1d2430;--sub:#5d6878;--line:#dde2ea;--go:#1f5fd0;--warn:#a34b00;--warnbg:#fff1e0;--ok:#1b7a45;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#1c2027;--card:#262b34;--ink:#e8ecf2;--sub:#a3adbc;--line:#3a4250;--go:#5b93f5;--warn:#ffb877;--warnbg:#3d2c1a;--ok:#6fd39b;--bad:#ff8f87}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
+html,body{height:100%}body{display:flex;flex-direction:row}#left{flex:1;min-width:0;display:flex;flex-direction:column}
+#out{width:400px;min-width:240px;max-width:60%;display:flex;flex-direction:column;border-left:1px solid var(--line);background:var(--card)}#out[hidden]{display:none}
+#out .ot{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}#out .ot b{flex:1;font-size:13px}#out label{font-size:12px;color:var(--sub);display:flex;gap:4px;align-items:center}
+#olog{flex:1;overflow:auto;margin:0;padding:8px 10px;font:12px/1.5 Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg)}#olog .ln{display:block}#olog .tm{color:var(--sub);margin-right:6px}#olog .mark{color:var(--go);font-weight:600}#olog .stderr{color:var(--bad)}#olog .stdout{color:var(--sub)}
+#lbtn[aria-pressed=true]{border-color:var(--go);color:var(--go)}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 12px 0}.top{display:flex;gap:8px;align-items:flex-start}.top>div{flex:1;min-width:0}
+#model{font-weight:600;overflow-wrap:anywhere;font-size:13px}#dirty{color:var(--warn);font-size:12px}
+nav{display:flex;gap:4px;margin-top:8px}#rbtn{margin-left:auto}#rbtn[aria-pressed=true]{color:var(--go)}nav button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--sub)}nav button[aria-selected=true]{color:var(--ink);border-color:var(--go);font-weight:600}
+.view{flex:1;min-height:0;display:flex;flex-direction:column}.view[hidden]{display:none}.scroll{flex:1;overflow:auto;padding:12px}
+h2{font-size:14px;margin:12px 0 8px}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;margin:8px 0}
+.name{font-weight:600;overflow-wrap:anywhere}.note{color:var(--sub);white-space:pre-wrap;margin:6px 0 10px;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;padding:1px 8px;border-radius:4px;border:1px solid currentColor;margin-bottom:4px}.modify{color:var(--warn);background:var(--warnbg)}.read,.ok{color:var(--ok)}.error,.bad{color:var(--bad)}.stopped{color:var(--warn)}.skipped,.gone{color:var(--sub)}
+button{font:inherit;min-height:32px;padding:4px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}button:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.go{background:var(--go);border-color:var(--go);color:#fff}.go.sure{background:var(--warn);border-color:var(--warn)}@media(prefers-color-scheme:dark){.go,.go.sure{color:#10141b}}button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap}pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;margin:10px 0 0;max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 Menlo,Consolas,monospace}
+.empty{color:var(--sub);padding:8px 0}#msg{color:var(--bad);margin:0;padding:0 12px}#msg:not(:empty){padding:8px 12px}
+.m{margin:0 0 14px;overflow-wrap:anywhere}.user{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-left:36px;white-space:pre-wrap}
+.m p,.m ul,.m ol{margin:0 0 8px}.m ul,.m ol{padding-left:20px}.m h3{font-size:14px;margin:12px 0 6px}.m code{font:12px Menlo,Consolas,monospace;background:var(--card);border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.tw{overflow-x:auto;margin:0 0 8px}table{border-collapse:collapse;font-size:13px}th,td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}th{background:var(--card)}
+.err{color:var(--bad);white-space:pre-wrap}details summary{cursor:pointer;color:var(--sub)}
+#act{color:var(--sub);padding:0 12px 8px;display:flex;align-items:center;gap:8px}#act[hidden],#act [hidden]{display:none}#at{flex:1;min-width:0;overflow-wrap:anywhere}#act button{flex:none;min-height:28px;padding:2px 12px}.prog progress{width:100%;margin:6px 0;accent-color:var(--go)}.prog pre{max-height:180px}
+.spin{flex:none;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--go);border-radius:50%;animation:spin .8s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.spin{animation-duration:2.4s}}
+form{position:relative;margin:0 12px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px}form.drop{border-color:var(--go)}
+.bar{display:flex;gap:4px;align-items:center;margin-top:6px;flex-wrap:wrap}.bar select{font:inherit;font-size:13px;color:var(--sub);background:none;border:0;padding:6px 2px;max-width:118px}.bar .sp{flex:1}#plus{width:34px;padding:4px 0;font-size:18px;line-height:1.3}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}.chips:empty{display:none}.chip{border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-size:12px;background:var(--bg);overflow-wrap:anywhere}.chip button{border:0;background:none;padding:0 0 0 6px;color:var(--sub)}
+.menu{position:absolute;left:8px;right:8px;bottom:calc(100% + 6px);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;max-height:260px;overflow:auto;box-shadow:0 6px 20px rgba(0,0,0,.18);z-index:5}.menu[hidden]{display:none}.menu button{display:flex;gap:12px;width:100%;border:0;background:none;text-align:left;padding:8px 10px}.menu button:hover,.menu button:focus-visible{background:var(--bg)}.menu small{color:var(--sub);margin-left:auto;text-align:right;overflow-wrap:anywhere;min-width:0}
+.tool summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tool{margin-bottom:6px}#ask{margin:0 12px 8px;max-height:55vh;overflow:auto}#ask:empty{display:none}#ask .card{border-color:var(--go);margin:0}#ask label{display:block;padding:4px 0}#ask input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:8px 0}
+textarea{display:block;width:100%;font:inherit;color:var(--ink);background:none;border:0;padding:4px 6px;resize:none;max-height:160px;outline:0}form:focus-within{border-color:var(--go)}
+#ctx{min-height:0;padding:0 6px;font-size:12px;color:var(--sub);border-radius:4px}#ctx[hidden]{display:none}#ctx.w1{color:var(--warn);background:var(--warnbg);border-color:currentColor}#ctx.w2{color:#fff;background:var(--bad);border-color:var(--bad)}@media(prefers-color-scheme:dark){#ctx.w2{color:#10141b}}
+.tip{margin:0 12px 8px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn);background:var(--warnbg);color:var(--warn);display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}.tip span{flex:1;min-width:0}.warn{color:var(--warn);margin:6px 0;overflow-wrap:anywhere}
+.ps{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.ps label{display:flex;gap:6px;align-items:center;font-size:13px}.ps input{font:inherit;width:110px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.qh{display:flex;align-items:center;justify-content:space-between}.qh h2{margin:0}.it{border-bottom:1px solid var(--line)}.it.on{background:var(--card)}.it.on .i2{white-space:normal}.il{display:block;width:100%;border:0;border-radius:4px;background:none;text-align:left;padding:6px 4px}.il:hover{background:var(--card)}.i1{display:flex;gap:10px;align-items:baseline}.i1 .name{flex:1;min-width:0}.i1 .name,.i2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.i1 .tm{flex:none;color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}.i2{display:block;font-size:13px;color:var(--sub)}.i2 .read,.i2 .ok{color:var(--ok)}.warnc{color:var(--warn)}.iw{padding:0 4px 4px}.iw .note{margin:4px 0 6px}.iw pre{margin:0 0 8px}.iw .row{margin-bottom:8px}
+.sm{min-height:0;padding:0 6px;font-size:12px;border-radius:4px;color:var(--sub)}.sm.sure{color:#fff}
+.ma{display:flex;gap:2px;align-items:center;color:var(--sub);font-size:12px;margin-top:2px;white-space:normal}.ma button{border:0;background:none;color:inherit;min-height:0;padding:4px;line-height:0;border-radius:4px}.ma button:hover,.ma button:focus-visible{background:var(--line);color:var(--ink)}.ma button.on{color:var(--go)}.ma svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.ma .on svg.pin{fill:currentColor}.ma time{margin-left:4px}.user .ma{justify-content:flex-end}.hit{outline:2px solid var(--go);outline-offset:4px;border-radius:4px}
+#mid{flex:1;min-width:0;display:flex}
+#rail{position:relative;flex:none;display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--card)}#rail[hidden]{display:none}.rh{display:flex;gap:4px;align-items:center;padding:6px 8px;border-bottom:1px solid var(--line)}.rh .rt{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--sub);padding:4px 8px}.rh .rt[aria-selected=true]{color:var(--ink);border-color:var(--go);font-weight:600}.rh .sp{flex:1;min-width:0;font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rs{position:absolute;left:-4px;top:0;bottom:0;width:8px;cursor:col-resize;touch-action:none;z-index:2}#rs:hover{background:var(--go);opacity:.4}#rfold{display:none}.nar #rfold{display:block}.nar #rs{display:none}.nar #rail{width:auto!important;border-left:0;border-bottom:1px solid var(--line);max-height:45%}.nar #rail.fold .rb{display:none}#rail.drop{outline:2px dashed var(--go);outline-offset:-3px}
+.rb{flex:1;min-height:0;display:flex;flex-direction:column}.rb>[hidden]{display:none!important}#flow{flex:1;min-height:0;display:flex;flex-direction:column}.fh{padding:8px 10px 6px;border-bottom:1px solid var(--line)}.fh .fr{display:flex;gap:6px;align-items:center}.fh select{flex:1;min-width:0;font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px}.fh progress{width:100%;height:6px;margin:8px 0 0;accent-color:var(--go)}
+#fl{flex:1;overflow:auto;padding:4px 10px 10px}#fl h3{font-size:13px;margin:12px 0 4px;color:var(--sub)}.fi{display:flex;gap:8px;align-items:flex-start;width:100%;min-height:0;border:0;border-left:3px solid transparent;border-radius:4px;background:none;text-align:left;padding:5px 6px;font-size:13px}.fi:hover{background:var(--bg)}.fi i{flex:none;width:16px;height:16px;margin-top:2px;border:1.5px solid var(--sub);border-radius:4px;line-height:0}.fi svg{width:13px;height:13px;fill:none;stroke:#fff;stroke-width:3}.fi[aria-checked=true] i{background:var(--ok);border-color:var(--ok)}.fi[aria-checked=true]>span{text-decoration:line-through;color:var(--sub)}.fi.now{border-left-color:var(--go);background:var(--bg);font-weight:600}.fi.wait:not([aria-checked=true])>span{color:var(--warn)}.fi>span{min-width:0;overflow-wrap:anywhere}
+.fa{display:flex;gap:6px;padding:8px 10px;border-top:1px solid var(--line)}.fa input,#sin{flex:1;min-width:0;font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px}.fa button{flex:none}
+#side{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--card);padding:0 10px 8px}#side[hidden]{display:none}#sh{display:flex;gap:4px;align-items:center;padding:6px 0;cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}#sh b{flex:1;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sa{margin:0 0 4px}#sm{overflow:auto;flex:1;margin:6px 0}#side .user{background:var(--bg);margin-left:20px}#side .sr{display:flex;gap:6px}
+#side.float{position:fixed;z-index:20;border:1px solid var(--go);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.28);resize:both;overflow:hidden;min-width:220px;min-height:150px;max-width:100vw;max-height:100vh}#side.mini{min-height:0;height:auto!important;resize:none}#side.mini>:not(#sh){display:none}#smini{display:none}.float #smini{display:inline-block}
+footer{color:var(--sub);font-size:12px;padding:12px 0 0;overflow-wrap:anywhere}
+</style></head><body>
+<div id="mid"><div id="left"><header><div class="top"><div><span id="model"></span><br><span id="dirty"></span> <span id="saves"></span> <button id="pins" class="sm" type="button" hidden></button> <button id="ctx" type="button" hidden></button></div><button id="ubtn" type="button" title="復原：退回上一步，和 ModraUp 的 Cmd+Z 相同。要整次退回，請到「腳本與紀錄」點那一支">復原</button><button id="sbtn" type="button" title="分離結構：把選取的群組或散面依牆、樓板、梁、柱拆成獨立群組（先試算，確認後才改）">分離</button><button id="lbtn" type="button" aria-pressed="false" title="右側顯示腳本與 Ruby 主控台的輸出">輸出</button><button id="hbtn" type="button" aria-expanded="false">歷史</button><button id="new" type="button">新對話</button></div>
+<nav role="tablist"><button type="button" role="tab" id="t0">對話</button><button type="button" role="tab" id="t1">腳本與紀錄</button><button type="button" id="rbtn" aria-pressed="false" title="右欄：流程清單與旁聊">清單</button></nav></header>
+<p id="msg" role="status"></p>
+<div class="view" id="v0" role="tabpanel"><div class="scroll" id="log"></div><div id="act" hidden><span class="spin"></span><span id="at" role="status"></span><button id="stopb" type="button"></button></div>
+<div id="tips"></div><div id="ask"></div>
+<form id="f"><div class="menu" id="menu" hidden></div><div class="chips" id="chips"></div><textarea id="in" rows="2" aria-label="訊息" placeholder="想查什麼或改什麼？可以先選取物件再問，/ 是指令"></textarea>
+<div class="bar"><button id="plus" type="button" aria-label="附加與選項">＋</button><select id="model_s" aria-label="模型"></select><select id="effort" aria-label="思考深度"></select><span class="sp"></span><select id="mode" aria-label="權限"></select><button class="go" id="send" type="submit">送出</button></div><input type="file" id="file" multiple hidden></form></div>
+<div class="view" id="v1" role="tabpanel" hidden><div class="scroll"><div class="qh"><h2 id="qh"></h2><button id="folder" type="button">開啟資料夾</button></div><section id="queue"></section><h2>執行紀錄</h2><section id="hist"></section><footer id="ver"></footer></div></div></div>
+<aside id="rail" hidden aria-label="流程清單與旁聊"><div id="rs" title="拖動調整寬度"></div><div class="rh"><button type="button" class="rt" id="r0">清單</button><button type="button" class="rt" id="r1">旁聊</button><span class="sp" id="rnow"></span><button type="button" class="sm" id="rfold"></button><button type="button" class="sm" id="rx">關閉</button></div>
+<div class="rb"><div id="flow"><div class="fh" id="fh"><div class="fr"><select id="fs" aria-label="選擇流程清單"></select><button type="button" class="sm" id="fo" title="用預設程式開啟這份檔案">開啟檔案</button></div><progress id="fp" aria-label="主線進度"></progress></div><div id="fl"></div><div class="fa" id="fa"><input id="fin" type="text" maxlength="300" aria-label="新增 side job" placeholder="插進來的工作（side job）"><button type="button" id="fadd">加入</button></div></div>
+<div class="empty" id="snone" style="padding:12px">在任何一則 Claude 回覆下方按旁聊圖示，就會在這裡另外問，不寫進主對話。</div>
+<section id="side" aria-label="旁聊" hidden><div id="sh" title="按住拖動可以移出；拖回右欄或視窗右緣會吸附"><b>旁聊（不寫進主對話）</b><button id="smini" class="sm" type="button"></button><button id="sdock" class="sm" type="button"></button><button id="sx" class="sm" type="button">結束</button></div><div class="note" id="sa"></div><div id="sm"></div><div class="sr"><input id="sin" type="text" aria-label="旁聊問題" placeholder="針對這則訊息問"><button id="sgo" type="button">問</button></div></section></div></aside></div>
+<aside id="out" hidden aria-label="Ruby 輸出"><div class="ot"><b>Ruby 輸出</b><label><input type="checkbox" id="ofollow" checked>自動捲動</label><button type="button" id="ocopy">複製</button><button type="button" id="oclear">清除</button></div><pre id="olog" role="log" aria-live="polite"></pre></aside>
+<script>
+const $=id=>document.getElementById(id),open=new Set(),sure=new Set(),vals={};let last='',S=null,tab=0,skey='',ckey='',akey='',menu='',composing=false,spot={top:0,near:true};
+const call=(n,a)=>{if(window.sketchup&&sketchup[n])a===undefined?sketchup[n]():sketchup[n](a)};
+const act=(o,k)=>call('chat',JSON.stringify({do:o,...k}));
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+const btn=(x,c,f)=>{const b=el('button',c,x);b.type='button';b.onclick=f;return b};
+const PH={trial:'試算',real:'正式執行'},stt=x=>(PH[x.phase]||'')+(ST[x.status]||x.status);
+const MODE={modify:'會修改模型',read:'未偵測到修改指令',bad:'不能執行'},ST={ok:'完成',stopped:'腳本自行停止',error:'錯誤',skipped:'已略過',gone:'已不在佇列',replaced:'已換成新版'};
+function toggle(k){open.has(k)?open.delete(k):open.add(k);draw()}
+// 簡易 Markdown：全部用文字節點組成，不插入 HTML
+function inline(p,t){t.split(/(\*\*[^*]+\*\*|`[^`]+`)/).forEach(x=>{if(/^\*\*.+\*\*$/.test(x))p.append(el('strong','',x.slice(2,-2)));else if(/^`.+`$/.test(x))p.append(el('code','',x.slice(1,-1)));else if(x)p.append(x)});return p}
+function md(box,text){const L=text.split(/\r?\n/);let i=0;const li=/^\s*(?:[-*]|\d+[.)])\s+/,row=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+while(i<L.length){const l=L[i];if(/^\s*```/.test(l)){const b=[];i++;while(i<L.length&&!/^\s*```/.test(L[i]))b.push(L[i++]);i++;box.append(el('pre','',b.join('\n')));continue}
+if(!l.trim()){i++;continue}const h=l.match(/^#{1,6}\s+(.*)/);if(h){box.append(inline(el('h3'),h[1]));i++;continue}
+if(/^\s*\|/.test(l)&&/^\s*\|?[\s:|-]+$/.test(L[i+1]||'')&&(L[i+1]||'').includes('-')){const t=el('table'),r=el('tr');row(l).forEach(c=>r.append(inline(el('th'),c)));t.append(r);i+=2;while(i<L.length&&/^\s*\|/.test(L[i])){const q=el('tr');row(L[i++]).forEach(c=>q.append(inline(el('td'),c)));t.append(q)}const w=el('div','tw');w.append(t);box.append(w);continue}
+if(li.test(l)){const u=el(/^\s*\d/.test(l)?'ol':'ul');if(u.tagName==='OL')u.start=parseInt(l,10)||1;while(i<L.length&&li.test(L[i]))u.append(inline(el('li'),L[i++].replace(li,'')));box.append(u);continue}
+const b=[];while(i<L.length&&L[i].trim()&&!li.test(L[i])&&!/^\s*(```|\||#{1,6}\s)/.test(L[i]))b.push(L[i++]);if(!b.length)b.push(L[i++]);box.append(inline(el('p'),b.join('\n')))}return box}
+// 參數欄：腳本開頭「# 參數：樓層=B1F」宣告的項目；改過的值留在 vals，重畫不會消失
+function fields(i,c,used){const v=vals[i.id]=vals[i.id]||{...used};if(!i.params||!i.params.length)return v;const p=el('div','ps');i.params.forEach(([k,d])=>{const l=el('label','',k),t=el('input');t.type='text';t.value=v[k]??d;t.placeholder=d;t.oninput=()=>v[k]=t.value;l.append(t);p.append(l)});c.append(p);return v}
+// 執行前的檢查：未存檔、模型不符要按第二次；正在編輯群組時按鈕直接寫明會離開群組
+function gate(i,c,word,run,extra){const m=S.model,leave=!!(i.root&&m.editing),bad=!!(i.target&&!m.name.normalize().startsWith(i.target.normalize())),why=[];
+if(bad){why.push('模型不符');c.append(el('div','warn','這支腳本是給「'+i.target+'」開頭的模型，目前開的是「'+m.name+'」。'))}
+if(leave)c.append(el('div','warn','正在編輯「'+m.editing+'」。執行前會先離開群組，選取會取消。'));
+if(i.mode==='modify'&&!i.trial&&m.dirty)why.push('尚未存檔');if(extra)why.push(extra);
+const k=word+why.join()+leave+i.id,ask=why.length&&sure.has(k),t=(leave?'離開群組並':'')+word;
+const g=btn(ask?why.join('、')+'，仍要'+t:t,ask?'go sure':'go',()=>{if(why.length&&!sure.has(k)){sure.add(k);draw();return}sure.delete(k);run(leave)});g.disabled=S.busy||i.mode==='bad';return g}
+// 試算成功後的正式執行鍵；參數、模型和試算時不同就要重新試算
+function approveBtn(x,c,v){const t=(S.trials||{})[x.id];if(!t){c.append(el('div','note','要正式執行，請重新試算（模型改過，或面板重開過）。'));return null}
+if(!t.ok){c.append(el('div','warn','試算時的模型是「'+t.model+'」，要重新試算。'));return null}
+const diff=()=>!!v&&(x.params||[]).some(([k,d])=>((v[k]??'').trim()||d)!==t.values[k]),w=el('div','warn','參數和試算時不同，要重新試算。'),wait=!!(x.src&&S.chat.running);solid(x,c);if(t.steps>100)c.append(el('div','warn','估計約 '+t.steps+' 步，超過 ModraUp 的復原上限 100 步，做完不能整次復原。請先按「備份」。'));c.append(w);if(wait)c.append(el('div','note','等 Claude 看完試算結果，才能按正式執行。'));
+const g=gate({...x,trial:false},c,'同意並正式執行',leave=>call('run_script',JSON.stringify({id:x.id,approve:true,leave})));
+// 一改參數就停用，不必等畫面更新
+const chk=()=>{const d=diff();w.hidden=!d;g.disabled=S.busy||d||wait};chk();c.addEventListener('input',chk);return g}
+// 存檔要按兩次，第二次寫明檔名
+function saveBtn(key){const n=S.model.name,k='save'+key+n,two=sure.has(k),b=btn(two?'存到「'+n+'」':'存檔',two?'go sure':'',()=>{if(!sure.has(k)){sure.add(k);draw();return}sure.delete(k);act('save',{name:n});draw()});b.disabled=S.busy;return b}
+function backupBtn(){const b=btn('備份','',()=>act('backup'));b.title='另存一份帶時間的副本到模型旁邊的「備份」資料夾，不動原檔';b.disabled=S.busy;return b}
+function saves(){const w=$('saves');w.replaceChildren();if(!S.can_backup)return;const a=saveBtn('top');a.title='存回原檔，會蓋掉上次存檔';[a,backupBtn()].forEach(b=>{b.classList.add('sm');w.append(b,' ')})}
+// 沒有分段的腳本會佔住 ModraUp，執行前先講明
+function solid(i,c){if(i.paced===false)c.append(el('div','note','沒有分段：執行後中途不能停止。'))}
+function runRow(i,c,used){const s=S,v=fields(i,c,used),r=el('div','row');
+if(i.trial)c.append(el('div','note','先試算：跑完全部取消，模型不會改。看過結果再決定要不要正式執行。'));
+(i.risky||[]).forEach(t=>c.append(el('div','warn','注意：'+t+'。')));solid(i,c);const g=gate(i,c,i.trial?'試算':'執行',leave=>call('run_script',JSON.stringify({id:i.id,values:v,leave})));
+const k=btn('略過','',()=>call('skip_script',i.id));k.disabled=s.busy;r.append(g,k);c.append(r);return r}
+// 分段執行的進度；只換這一塊，不重畫對話
+function prog(){const p=S&&S.progress;document.querySelectorAll('.prog').forEach(d=>{d.replaceChildren();if(!p)return;const b=el('progress');b.max=p.total||1;b.value=p.done;b.setAttribute('aria-label','完成段數');d.append(el('div','','完成 '+p.done+'／'+p.total+' 段'+(p.name?'，接著做 '+p.name:'')),b);if(p.text)d.append(el('pre','',p.text))})}
+function progress(p){if(!S)return;S.progress=p;prog();actLine()}
+let und=null;const undoing=p=>{und=p;actLine()};
+const halt=()=>{act('halt');if(S.progress)S.progress.stopping=true;actLine()};
+function busyCard(x){const c=el('div','card');c.append(el('span','tag '+x.mode,'執行中'),el('div','name',x.name),el('div','prog'));return c}
+function card(x){if(S.running===x.id)return busyCard(x);const live=S.queue.find(q=>q.id===x.id),c=el('div','card'),st=x.status==='waiting'?(live?'':'gone'):x.status;let v;
+c.append(el('span','tag '+(st||x.mode),st?stt({...x,status:st}):MODE[x.mode]),el('div','name',x.name));if(!st&&x.updated)c.append(el('div','warn','內容已更新為 drafts 的新版'));v=btn(open.has(x.id)?'收起程式碼':'看程式碼','',()=>toggle(x.id));
+if(!st)runRow(live,c,x.values).append(v);else{const r=el('div','row');if(st!=='replaced'&&x.src&&x.mode!=='bad'){
+// 唯讀和試算的直接再跑；會修改的先放回待執行，再由使用者按「執行」
+if(x.mode==='read'||x.trial){const w=fields(x,c,x.values);if(st==='ok'&&x.phase==='trial'){const y=approveBtn(x,c,w);if(y)r.append(y)}const a=gate(x,c,x.trial?'重新試算':'再跑一次',leave=>act('rerun',{id:x.id,values:w,leave}));a.classList.remove('go');r.append(a)}
+else{const k='re'+x.id,two=st==='ok'&&sure.has(k),a=btn(two?'已經改過一次，仍要放回待執行':'再跑一次','',()=>{if(st==='ok'&&!sure.has(k)){sure.add(k);draw();return}sure.delete(k);act('rerun',{id:x.id,values:x.values})});a.disabled=S.busy;r.append(a)}}if(st==='ok'&&x.mode==='modify'&&x.phase!=='trial'&&S.model.dirty&&S.unsaved)r.append(saveBtn(x.id),backupBtn());r.append(v);c.append(r)}if(open.has(x.id))c.append(el('pre','',x.src));return c}
+const CFG={model_s:['model',[['','預設模型'],['fable','Fable'],['opus','Opus'],['sonnet','Sonnet'],['haiku','Haiku']]],effort:['effort',[['','預設深度'],['low','低'],['medium','中'],['high','高'],['xhigh','很高'],['max','最高']]],mode:['mode',[['default','每次詢問'],['acceptEdits','自動改檔'],['plan','先規劃'],['auto','自動']]]};
+Object.entries(CFG).forEach(([id,[k,o]])=>{const e=$(id);o.forEach(([v,t])=>{const x=el('option','',t);x.value=v;e.append(x)});e.onchange=()=>act('config',{key:k,value:e.value})});
+const IC={copy:['M9 9h11v11H9z','M5 15H4V4h11v1'],pin:['M9 4h6l-1 6 4 3v2H6v-2l4-3z','M12 15v6'],speak:['M4 9v6h4l5 4V5L8 9z','M16.5 9a4 4 0 0 1 0 6','M19 6.5a8 8 0 0 1 0 11'],side:['M4 17V6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v2','M4 17l3-3','M10 11h10v7h-5l-3 3v-3h-2z'],stop:['M7 7h10v10H7z'],done:['M5 12l5 5 9-10']};
+function icon(k){const N='http://www.w3.org/2000/svg',v=document.createElementNS(N,'svg');v.setAttribute('viewBox','0 0 24 24');v.setAttribute('aria-hidden','true');v.setAttribute('class',k);IC[k].forEach(d=>{const p=document.createElementNS(N,'path');p.setAttribute('d',d);v.append(p)});return v}
+const p2=n=>String(n).padStart(2,'0');
+function ago(t){const n=Math.max(0,Date.now()/1000-t);if(n<60)return'剛剛';if(n<3600)return Math.floor(n/60)+' 分鐘前';if(n<86400)return Math.floor(n/3600)+' 小時前';return Math.floor(n/86400)+' 天前'}
+function when(t){const d=new Date(t*1000),e=el('time','',ago(t));e.dataset.t=t;e.title=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+p2(d.getHours())+':'+p2(d.getMinutes());return e}
+setInterval(()=>document.querySelectorAll('time[data-t]').forEach(e=>{const t=ago(+e.dataset.t);if(e.textContent!==t)e.textContent=t}),20000);
+let copied=0;
+// 訊息下方：複製、釘選、朗讀、旁聊、時間
+function bar(m){const w=el('div','ma'),ib=(k,l,f,on)=>{const b=btn('',on?'on':'',f);b.append(icon(k));b.title=l;b.setAttribute('aria-label',l);w.append(b);return b};
+if(m.text){const c=ib(copied===m.mid?'done':'copy','複製',()=>{act('copy',{mid:m.mid});copied=m.mid;c.replaceChildren(icon('done'));setTimeout(()=>{copied=0;c.replaceChildren(icon('copy'))},1500)});
+ib('pin',m.pin?'取消釘選':'釘選',()=>act('pin',{mid:m.mid}),m.pin);
+if(m.role==='assistant'){const on=S.speaking===m.mid;ib(on?'stop':'speak',on?'停止朗讀':'朗讀',()=>act('speak',{mid:m.mid}),on);const s=ib('side','旁聊：針對這則另外問，不寫進主對話',()=>{act('side_open',{mid:m.mid})});s.disabled=!S.chat.can_side||!!(S.side&&S.side.running)}}
+if(m.time)w.append(when(m.time));return w}
+function jump(mid){const e=document.querySelector('[data-mid="'+mid+'"]');if(!e)return;e.scrollIntoView({block:'center'});e.classList.add('hit');setTimeout(()=>e.classList.remove('hit'),1600)}
+let sidekey='';
+function side(){const d=S.side;if(!d){sidekey='';return}$('sa').textContent=d.about?'問的是：'+d.about:'';$('sgo').textContent=d.running?'停止':'問';
+const k=JSON.stringify([d.messages,d.live,d.running]);if(k===sidekey)return;if(!sidekey)setTimeout(()=>$('sin').focus(),0);sidekey=k;const w=$('sm');w.replaceChildren();d.messages.forEach(m=>{if(m.role==='tool')return;w.append(m.role==='user'?el('div','m user',m.text):m.role==='error'?el('div','m err',m.text):md(el('div','m'),m.text))});if(d.live)w.append(md(el('div','m'),d.live));else if(d.running)w.append(el('div','note',(d.activity||'思考中')+'…'));w.scrollTop=w.scrollHeight}
+function chat(){const c=S.chat,ms=c.messages,b=$('log');
+// 訊息沒變就不重畫，保留使用者正在選取的文字
+const key=JSON.stringify([ms,S.speaking,c.running,c.can_side,!!(S.side&&S.side.running),S.queue.map(q=>q.id),S.busy,S.running,[...open],[...sure],S.model,S.trials,S.unsaved]);
+if(key!==ckey){ckey=key;const op=new Set([...b.querySelectorAll('details[open]')].map(d=>d.dataset.k));b.replaceChildren();
+if(!ms.length){b.append(el('p','empty','直接用中文說要做什麼。碰到模型的工作，Claude 會寫腳本，你按「執行」後結果自動傳回給它。'));['我選取的是什麼？線條為什麼這麼多？','列出目前各圖層有多少物件','檢查我選的群組有沒有破口'].forEach(t=>b.append(btn(t,'',()=>{$('in').value=t;$('in').focus()}),el('br')))}
+const fold=(m,n,cls,label)=>{const d=el('details','m '+cls),k=''+m.mid;d.dataset.k=k;d.open=op.has(k);const u=el('summary');u.append(...label);d.append(u);return d};
+const put=(m,d)=>{d.dataset.mid=m.mid;b.append(d)};
+ms.forEach((m,n)=>{if(m.role==='user'){const d=el('div','m user',m.text);if(m.files)d.append(el('div','note','附件：'+m.files.join('、')));d.append(bar(m));put(m,d)}
+else if(m.role==='answer'){const d=el('div','m user');(m.qa||[]).forEach(([q,a])=>d.append(el('div','note',q),el('div','',a)));d.append(bar(m));put(m,d)}
+else if(m.role==='note'){const d=el('div','m note',m.text+' ');if(m.time)d.append(when(m.time));b.append(d)}
+else if(m.role==='error')b.append(el('div','m err',m.text));
+else if(m.role==='tool'){const d=fold(m,n,'tool',[el('span',m.status==='error'?'error':'',m.name+(m.status==='run'?'…':m.status==='error'?'（失敗）':'')),'  '+m.text]);d.append(el('pre','',m.text+(m.output?'\n\n'+m.output:'')));b.append(d)}
+else if(m.role==='result'){const d=fold(m,n,'',[m.name+' ',el('span','tag '+m.status,stt(m))]);if(m.time)d.firstChild.append(' ',when(m.time));d.append(el('pre','',m.text||'（沒有輸出）'));b.append(d)}
+else{const d=md(el('div','m'),m.text);if(m.moved)d.append(el('div','note','「'+m.moved+'」已更新，移到下方'));if(m.script)d.append(card(m.script));d.append(bar(m));put(m,d)}});b.append(el('div','m'));b.lastChild.id='live'}
+const lv=$('live');lv.replaceChildren();if(c.live)md(lv,c.live);
+// 原本在底部、換了對話、自己剛送出訊息或卡片移到下方才捲到底；其他情況（例如按「執行」）留在原位
+const sk=JSON.stringify(c.scroll);b.scrollTop=spot.near||sk!==skey?b.scrollHeight:spot.top;skey=sk;
+actLine();
+Object.entries(CFG).forEach(([id,[k]])=>{if(document.activeElement!==$(id))$(id).value=c.config[k]});
+$('new').disabled=c.running||S.busy||!ms.length;$('sbtn').disabled=$('ubtn').disabled=S.busy;$('hbtn').disabled=c.running||S.busy;
+const q=$('chips');q.replaceChildren();c.files.forEach((f,i)=>{const x=el('span','chip',f),d=btn('×','',()=>act('detach',{index:i}));d.setAttribute('aria-label','移除 '+f);x.append(d);q.append(x)});sendBtn();ask();usage();side();flow();rail();const pn=ms.filter(m=>m.pin).length;$('pins').hidden=!pn;$('pins').textContent='釘選 '+pn}
+// 上下文用量：超過門檻時在輸入框上方提示
+const kilo=n=>n>=1e6?(n/1e6).toFixed(n%1e6?1:0)+' 百萬':Math.round(n/1000)+' 千';
+function usage(){const c=S.chat,x=c.context||{},b=$('ctx'),[w1,w2]=c.config.limits.split(',').map(Number),p=x.used&&x.window?Math.round(x.used/x.window*100):null,lv=p===null?0:p>=w2?2:p>=w1?1:0;
+b.hidden=!x.used&&!x.compacted;b.className=lv?'w'+lv:'';b.textContent=p!==null?'上下文 '+p+'%':x.used?'上下文 '+kilo(x.used):'上下文 已壓縮';b.title=x.used?'目前約 '+kilo(x.used)+' token'+(x.window?'，上限 '+kilo(x.window):''):'';
+const t=$('tips');t.replaceChildren();const tip=(s,l,f,off)=>{const d=el('div','tip'),k=btn(l,'',f);k.disabled=off;d.append(el('span','',s),k);t.append(d)};
+if(S.alert)tip(S.alert,'知道了',()=>act('dismiss'));
+if(S.unsaved>=3&&S.model.dirty){const d=el('div','tip');d.append(el('span','','已修改 '+S.unsaved+' 次還沒存檔。先在模型裡看過，沒問題再存。'),backupBtn(),saveBtn('tip'));t.append(d)}
+if(lv)tip('上下文已用 '+p+'%，'+(lv===2?'快滿了，請先壓縮再繼續。':'可以考慮壓縮。'),'壓縮上下文',()=>act('compact'),!c.can_compact||S.busy)}
+// 執行中顯示轉圈與經過秒數；秒數由面板自己每秒更新，不必等 ModraUp
+function secs(t){if(!t)return'';const n=Math.max(0,Math.round((Date.now()-t)/1000));return n<60?n+' 秒':Math.floor(n/60)+' 分 '+n%60+' 秒'}
+// 停止鍵固定在這一行：分段執行的腳本停腳本，Claude 回覆中停回覆，停止後變成「繼續」
+let stopf=null;
+function actLine(){if(!S)return;const c=S.chat,a=$('act'),k=$('stopb'),p=S.progress,spin=S.busy||(c.running&&!c.ask);let t='',b='';stopf=null;
+if(S.undoing)t='復原中'+(und?' '+und[0]+'／'+und[1]+' 步':'')+'… '+secs(S.busy_since)+'（請先不要操作模型）';else und=null;
+if(S.undoing);else if(S.busy&&p){t='腳本執行中 '+p.done+'／'+p.total+' 段… '+secs(S.busy_since)+'（請先不要操作模型）';b=p.stopping?'停止中':'停止腳本';if(!p.stopping)stopf=halt}
+else if(S.busy)t='腳本執行中… '+secs(S.busy_since)+'（ModraUp 會暫時停住）';else if(c.ask)t='等你回答';else if(c.running)t=(c.activity||'處理中')+'… '+secs(c.since)+(c.queued?'（排隊 '+c.queued+' 則）':'');
+else if(c.halted){t='已停止'+(c.queued?'，排隊的 '+c.queued+' 則還沒送出':'');b='繼續';stopf=()=>act('resume')}
+if(!S.busy&&c.running){b='停止';stopf=()=>act('stop')}
+a.hidden=!t;a.querySelector('.spin').hidden=!spin;if($('at').textContent!==t)$('at').textContent=t;k.hidden=!b;k.textContent=b;k.disabled=!stopf}
+$('stopb').onclick=()=>{if(stopf)stopf()};
+setInterval(actLine,1000);
+function sendBtn(){if(!S)return;const run=S.chat.running;$('send').textContent=run?'排隊':'送出';$('send').disabled=S.busy||run&&!$('in').value.trim()&&!S.chat.files.length}
+// 權限詢問與選擇題
+function ask(){const a=S.chat.ask,b=$('ask');if((a?a.id:'')===akey)return;akey=a?a.id:'';b.replaceChildren();if(!a)return;const c=el('div','card'),row=el('div','row'),rep=(k,x)=>act('answer',{id:a.id,choice:k,...x});
+if(a.questions){const got=[];a.questions.forEach((q,n)=>{c.append(el('div','name',q.question));const pick=[];(q.options||[]).forEach(o=>{const l=el('label'),i=el('input');i.type=q.multiSelect?'checkbox':'radio';i.name='q'+n;l.append(i,' '+o.label);if(o.description)l.append(el('div','note',o.description));c.append(l);pick.push([i,o.label])});const t=el('input');t.type='text';t.placeholder='或自己寫';t.setAttribute('aria-label',q.question+' 其他答案');c.append(t);got.push(()=>[q.question,t.value.trim()||pick.filter(p=>p[0].checked).map(p=>p[1]).join(', ')])});
+row.append(btn('送出答案','go',()=>{const r=got.map(g=>g());if(r.some(x=>!x[1])){b.querySelector('.err')||c.append(el('p','err','每一題都要選或寫答案'));return}rep('allow',{answers:Object.fromEntries(r)})}),btn('不回答','',()=>rep('deny')))}
+else{const plan=a.tool==='ExitPlanMode';c.append(el('div','name',plan?'要照這個計畫做嗎？':'要允許「'+a.label+'」嗎？'));if(a.note&&!plan)c.append(el('div','note',a.note));plan?c.append(md(el('div','m'),a.detail)):c.append(el('pre','',a.detail));
+const t=el('input');t.type='text';t.placeholder='不同意時，可以寫要怎麼改';t.setAttribute('aria-label','不同意的說明');c.append(t);row.append(btn(plan?'照這樣做':'允許一次','go',()=>rep('allow')));if(a.always)row.append(btn('這次對話都允許'+(a.scope||''),'',()=>rep('always')));row.append(btn('不同意','',()=>rep('deny',{note:t.value.trim()})))}
+c.append(row);b.append(c)}
+// 選單：＋、歷史、斜線指令共用
+function show(kind,items){menu=kind;const m=$('menu');m.replaceChildren();m.hidden=!items.length;items.forEach(([t,h,f])=>{const x=btn('', '',()=>{hide();f()});x.append(el('span','',t));if(h)x.append(el('small','',h));m.append(x)})}
+const LIM=['50,70','60,80','70,85','80,90'];
+$('ctx').onclick=e=>{e.stopPropagation();if(menu==='ctx')return hide();const c=S.chat,x=c.context||{},l=c.config.limits;tab=0;draw();show('ctx',[['壓縮上下文',c.can_compact?'把前面的對話整理成摘要，接著繼續':'回覆結束後才能壓縮',()=>act('compact')],['提醒門檻',l.replace(',','%、')+'%，按一下切換',()=>act('config',{key:'limits',value:LIM[(LIM.indexOf(l)+1)%LIM.length]})],['目前用量',x.used?kilo(x.used)+' token'+(x.window?'／上限 '+kilo(x.window):''):'下次回覆後更新',()=>{}]])};
+function hide(){menu='';$('menu').hidden=true}
+$('pins').onclick=e=>{e.stopPropagation();if(menu==='pins')return hide();tab=0;draw();show('pins',S.chat.messages.filter(m=>m.pin).map(m=>[m.text.replace(/\s+/g,' ').slice(0,60),m.time?ago(m.time):'',()=>jump(m.mid)]))};
+$('sx').onclick=()=>act('side_close');
+function sideAsk(){const t=$('sin').value.trim();if(S.side&&S.side.running)return act('side_stop');if(!t)return;$('sin').value='';act('side_ask',{text:t})}
+$('sgo').onclick=sideAsk;$('sin').onkeydown=e=>{if(e.key==='Enter'&&!composing&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(!(S.side&&S.side.running))sideAsk()}};
+$('sin').addEventListener('compositionstart',()=>composing=true);$('sin').addEventListener('compositionend',()=>setTimeout(()=>composing=false,60));
+$('plus').onclick=()=>{if(menu==='plus')return hide();const c=S.chat;show('plus',[['附加檔案','從電腦選擇',()=>S.pick?act('pick'):$('file').click()],['附加模型畫面','目前的 3D 視角',()=>act('shot')],['修圖指示',c.guide?c.guide.name+'（'+c.guide.time+' 版），每次對話都會套用。按一下開啟':'沒有指示檔',()=>act('guide')],['工作資料夾',c.config.folder,()=>act('folder')],['Claude in Chrome',c.config.chrome?'已開啟，按一下關閉':'已關閉，按一下開啟',()=>act('config',{key:'chrome',value:!c.config.chrome})],['外部工具（MCP）',c.config.mcp?'已載入，按一下關閉（較快）':'未載入（較快），需要時按一下開啟',()=>act('config',{key:'mcp',value:!c.config.mcp})],['面板視窗',S.window?'獨立視窗：切到別的程式仍看得到。按一下改回浮在 ModraUp 上方':'浮在 ModraUp 上方，切到別的程式會隱藏。按一下改成獨立視窗（適合放第二螢幕）',()=>call('toggle_window',box.value)]])};
+function restoreText(t){box.value=t;size()}
+$('hbtn').onclick=()=>{if(menu==='hist')return hide();tab=0;draw();const h=S.chat.history;show('hist',h.length?h.map(x=>[x.title,x.time+'｜'+x.folder,()=>act('open',{id:x.id})]):[['還沒有舊對話','',()=>{}]])};
+function upload(fs){[...fs].forEach(f=>{if(f.size>20*1048576){$('msg').textContent=f.name+' 超過 20 MB，請用「附加檔案」選取';return}const r=new FileReader();r.onload=()=>act('upload',{name:f.name||'貼上的圖片.png',data:r.result.split(',')[1]});r.readAsDataURL(f)})}
+$('file').onchange=e=>{upload(e.target.files);e.target.value=''};
+window.addEventListener('dragover',e=>{e.preventDefault();$('f').classList.add('drop')});window.addEventListener('dragleave',()=>$('f').classList.remove('drop'));window.addEventListener('drop',e=>{e.preventDefault();$('f').classList.remove('drop');upload(e.dataTransfer.files)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()});document.addEventListener('click',e=>{if(menu&&!$('f').contains(e.target)&&e.target!==$('hbtn'))hide()});
+// 清單一支兩行：名稱與時間、狀態與說明；選到那一支才展開完整說明與按鍵，一次一支
+let pick='';const nt=t=>(t||'').replace(/^檔名\s*[：:].*\n?/,'')||'（腳本沒有寫說明）',hm=t=>(t||'').replace(/^\d{4}-(\d\d-\d\d \d\d:\d\d).*$/,'$1');
+function line2(k,name,time,cls,state,desc){const on=pick===k,a=el('article',on?'it on':'it'),t=btn('','il',()=>{pick=on?'':k;draw()}),x=el('span','i1'),y=el('span','i2'),n=el('span','name',name);t.setAttribute('aria-expanded',on);
+x.append(n,el('span','tm',time));y.append(el('span',cls,state));if(!on)y.append('｜'+(desc||'（腳本沒有寫說明）'));t.append(x,y);a.append(t);if(!on)return[a];const w=el('div','iw');a.append(w);return[a,w]}
+function queueRow(i){const k=i.id,s=k+'src',[a,w]=line2(k,i.name,hm(i.time),i.mode==='modify'?'warnc':i.mode,MODE[i.mode]+(i.paced===false&&i.mode==='modify'?'，中途不能停止':''),i.desc);if(!w)return a;
+w.append(el('div','note',nt(i.note)+'\n'+(i.chat?'來自對話':'queue 資料夾的檔案')));runRow(i,w).append(btn(open.has(s)?'收起程式碼':'看程式碼','',()=>toggle(s)));if(open.has(s))w.append(el('pre','',i.src));return a}
+function histRow(x){const can=x.id&&(S.trials||{})[x.id],[a,w]=line2('h'+x.time+x.script,x.script,hm(x.time)+'・'+x.seconds+' 秒',x.status,stt(x)+(can&&can.ok?'，可正式執行':'')+(x.undone?'，已復原':''),x.desc);if(!w)return a;
+w.append(el('div','note',nt(x.note||x.desc)));if(can){const y=approveBtn({id:x.id,mode:'modify',root:true},w),r=el('div','row');if(y){r.append(y);w.append(r)}}
+if(x.undo){const k='undo'+x.step[0],two=sure.has(k),b=btn((two?'確定退回 ':'復原這次執行（')+x.step[1]+(two?' 步':' 步）'),two?'go sure':'',()=>{if(!sure.has(k)){sure.add(k);draw();return}sure.delete(k);call('undo_run',x.step[0]);draw()}),r=el('div','row');b.disabled=S.busy;r.append(b);w.append(r)}
+else if(x.deep&&!x.undone)w.append(el('div','warn','這次共 '+x.step[1]+' 步，超過 ModraUp 的復原上限 100 步，不能整次復原。要退回請不要存檔，重新開啟執行前的檔案或備份。'));
+else if(x.step&&!x.undone)w.append(el('div','note','不能整次復原：後面又執行過別的修改、已退回部分步驟，或目前開的是別的模型。'));
+if(x.again&&!can){const i={...x,id:'log'+x.key},v=fields(i,w,x.values),r=el('div','row'),g=gate({...i,trial:true},w,x.mode==='read'?'再跑一次':'重新試算',leave=>act('rerun_log',{key:x.key,values:v,leave}));g.classList.remove('go');r.append(g);w.append(r)}
+w.append(el('pre','',x.output||'（沒有輸出）'));return a}
+function draw(){const s=S;if(!$('v0').hidden){const b=$('log');spot={top:b.scrollTop,near:b.scrollHeight-b.scrollTop-b.clientHeight<80}}$('model').textContent=s.model.name;$('dirty').textContent=s.model.dirty?'有未存檔的變更':'';saves();$('msg').textContent=s.message||'';
+[0,1].forEach(i=>{$('t'+i).setAttribute('aria-selected',tab===i);$('v'+i).hidden=tab!==i});const other=s.queue.filter(q=>!q.chat);$('t1').textContent='腳本與紀錄'+(other.length?'（'+other.length+'）':'');chat();
+$('qh').textContent='待執行（'+s.queue.length+'）';$('ver').textContent='v'+s.version+'｜'+s.base;const q=$('queue');q.replaceChildren();if(s.busy&&s.progress){const c=busyCard({mode:'read',name:'正在分段執行腳本'});c.append(btn('停止腳本','',halt));q.append(c)}if(!s.queue.length)q.append(el('p','empty','沒有待執行的腳本。放進 queue 資料夾的 .rb 也會出現在這裡。'));
+s.queue.forEach(i=>q.append(queueRow(i)));
+const h=$('hist');h.replaceChildren();if(!s.history.length)h.append(el('p','empty','這次開啟後還沒有執行過。'));s.history.forEach(x=>h.append(histRow(x)));prog()}
+function render(s){const t=JSON.stringify(s);if(t===last)return;last=t;S=s;draw();$('out').hidden=!s.log_on;$('lbtn').setAttribute('aria-pressed',!!s.log_on)}
+// 輸出窗：腳本輸出、開始結束標記、Ruby 主控台文字；最多保留 3000 段
+const OL=$('olog');function logRow(e){const r=el('span','ln '+e.k);r.append(el('span','tm',e.t),e.s.replace(/\n$/,''));return r}
+function logAdd(items){const near=OL.scrollHeight-OL.scrollTop-OL.clientHeight<40;items.forEach(e=>OL.append(logRow(e)));while(OL.childNodes.length>3000)OL.firstChild.remove();if($('ofollow').checked||near)OL.scrollTop=OL.scrollHeight}
+function logInit(items){OL.replaceChildren();logAdd(items)}function logClear(){OL.replaceChildren()}
+$('ubtn').onclick=()=>call('undo');$('sbtn').onclick=()=>call('split');$('lbtn').onclick=()=>call('toggle_log',JSON.stringify({w:window.outerWidth,h:window.outerHeight}));$('oclear').onclick=()=>call('clear_log');
+$('ocopy').onclick=()=>{const t=[...OL.childNodes].map(n=>n.textContent).join('\n');if(navigator.clipboard)navigator.clipboard.writeText(t).catch(()=>{});else{const a=el('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}};
+$('t0').onclick=()=>{tab=0;draw()};$('t1').onclick=()=>{tab=1;draw()};$('folder').onclick=()=>call('open_folder');
+$('new').onclick=()=>act('new');
+const box=$('in');function send(){if(!S||S.busy)return;const t=box.value.trim();if(!t&&!S.chat.files.length)return;box.value='';hide();act('send',{text:t});size()}
+function size(){box.style.height='auto';box.style.height=Math.min(box.scrollHeight,160)+'px';sendBtn()}
+$('f').onsubmit=e=>{e.preventDefault();send()};
+box.oninput=()=>{size();const m=box.value.match(/^\/([\w:-]*)$/);if(m&&S){const c=S.chat.commands.filter(x=>x.startsWith(m[1])).slice(0,30);c.length?show('cmd',c.map(x=>['/'+x,'',()=>{box.value='/'+x+' ';box.focus()}])):hide()}else if(menu==='cmd')hide()};
+box.onpaste=e=>{const f=e.clipboardData.files;if(f.length){e.preventDefault();upload(f)}};
+// 中文輸入法選字時的 Enter 不送出；Shift+Enter 換行。WebKit 會先結束組字才送出 Enter，所以另外記錄
+box.addEventListener('compositionstart',()=>composing=true);box.addEventListener('compositionend',()=>setTimeout(()=>composing=false,60));
+box.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!composing&&!e.isComposing&&e.keyCode!==229){e.preventDefault();if(box.value.trim()||S&&S.chat.files.length)send()}};
+// 右欄：流程清單與旁聊。L 是使用者調好的位置，面板關掉也記得；auto 表示右欄是為了旁聊才打開的
+const L={open:0,tab:'flow',w:320,fold:0,float:0,mini:0,x:40,y:120,fw:340,fh:380,wide:0,auto:0};let loaded=false,had=false,nar=false;
+const keep=()=>call('layout',Object.entries(L).map(([k,v])=>k+'='+(typeof v==='number'?Math.round(v):v)).join(';'));
+function loadL(){loaded=true;(S.layout||'').split(';').forEach(p=>{const [k,v]=p.split('=');if(!(k in L)||v===undefined)return;if(k==='tab')L.tab=v==='side'?'side':'flow';else if(isFinite(+v))L[k]=+v});L.w=Math.min(600,Math.max(220,L.w));had=!!S.side;if(!had&&L.auto){L.open=L.auto=0}}
+const grow=by=>call('widen',JSON.stringify({w:window.outerWidth,h:window.outerHeight,by}));
+// 視窗夠寬就直接用，不夠才加寬；關掉時只縮回自己加的
+function openRail(t){L.tab=t;if(!L.open){L.open=1;if($('mid').clientWidth<420+L.w){L.wide=L.w;grow(L.w)}}L.fold=0;keep();rail()}
+function closeRail(){if(!L.open)return;L.open=L.auto=0;if(L.wide)grow(-L.wide);L.wide=0;keep();rail()}
+function rail(){if(!S)return;if(!loaded)loadL();const d=S.side,b=$('side'),f=S.flow||{};
+if(!!d!==had){had=!!d;if(d&&!L.float){if(!L.open)L.auto=1;return openRail('side')}if(!d){if(L.auto)return closeRail();L.tab='flow'}}
+const home=L.float?document.body:$('snone').parentNode;if(b.parentNode!==home){const g=document.activeElement;home.append(b);if(g===$('sin'))g.focus()}
+b.hidden=!d||(!L.float&&L.tab!=='side');b.classList.toggle('float',!!L.float);b.classList.toggle('mini',!!(L.float&&L.mini));if(L.float)place();else b.style.cssText='';
+$('sdock').textContent=L.float?'吸附':'移出';$('sdock').title=L.float?'放回右欄':'變成可以拖動的小窗';$('smini').textContent=L.mini?'展開':'縮小';
+$('rail').hidden=!L.open;$('rail').style.width=L.w+'px';$('rail').classList.toggle('fold',!!L.fold);$('rfold').textContent=L.fold?'展開':'收合';
+$('r0').setAttribute('aria-selected',L.tab==='flow');$('r1').setAttribute('aria-selected',L.tab==='side');$('flow').hidden=L.tab!=='flow';$('snone').hidden=L.tab!=='side'||(!!d&&!L.float);
+$('snone').textContent=d&&L.float?'旁聊已移出，按小窗上的「吸附」或把它拖回這裡。':'在任何一則 Claude 回覆下方按旁聊圖示，就會在這裡另外問，不寫進主對話。';
+$('rnow').textContent=L.tab==='flow'&&(nar&&L.fold)&&f.now?'目前：'+f.now.text.replace(/\*\*|`/g,''):'';
+$('rbtn').textContent='清單'+(f.total?' '+f.done+'／'+f.total:'');$('rbtn').setAttribute('aria-pressed',!!L.open)}
+// 浮動小窗不會跑出面板外
+function place(){const b=$('side'),W=innerWidth,H=innerHeight;L.fw=Math.min(Math.max(220,L.fw),W);L.fh=Math.min(Math.max(150,L.fh),H);L.x=Math.max(0,Math.min(L.x,W-L.fw));L.y=Math.max(0,Math.min(L.y,H-(L.mini?40:L.fh)));Object.assign(b.style,{left:L.x+'px',top:L.y+'px',width:L.fw+'px',height:L.fh+'px'})}
+// 面板窄的時候，右欄改成標題下方可以收合的一塊
+function fit(){const n=$('mid').clientWidth<620;if(n!==nar||!$('rail').dataset.ok){nar=n;$('rail').dataset.ok=1;$('mid').classList.toggle('nar',n);n?$('left').insertBefore($('rail'),$('msg')):$('mid').append($('rail'))}rail()}
+new ResizeObserver(fit).observe($('mid'));window.addEventListener('resize',()=>{if(S&&L.float)place()});
+function drag(e,move,end){const t=e.currentTarget;t.setPointerCapture(e.pointerId);const up=()=>{t.removeEventListener('pointermove',move);t.removeEventListener('pointerup',up);t.removeEventListener('pointercancel',up);end()};t.addEventListener('pointermove',move);t.addEventListener('pointerup',up);t.addEventListener('pointercancel',up)}
+$('rs').onpointerdown=e=>{e.preventDefault();const x=e.clientX,w=L.w,max=Math.min(600,$('mid').clientWidth-300);drag(e,m=>{L.w=Math.min(max,Math.max(220,w+x-m.clientX));$('rail').style.width=L.w+'px'},keep)};
+// 拖旁聊的標題列：從右欄拖出來變小窗，拖到右欄上或視窗右緣就吸附。拖動時用整個視窗接收，因為標題列會換位置
+$('sh').onpointerdown=e=>{if(e.button||e.target.closest('button'))return;e.preventDefault();const b=$('side'),q=b.getBoundingClientRect(),x0=e.clientX,y0=e.clientY;let moved=false,snap=false,dx=x0-q.left,dy=y0-q.top;
+const mv=m=>{if(!moved&&Math.hypot(m.clientX-x0,m.clientY-y0)<8)return;if(!moved){moved=true;if(!L.float){L.float=1;L.mini=0;dx=Math.min(dx,L.fw-20);rail()}}
+L.x=m.clientX-dx;L.y=m.clientY-dy;place();const r=$('rail').getBoundingClientRect();snap=m.clientX>innerWidth-24||(L.open&&m.clientX>r.left&&m.clientX<r.right&&m.clientY>r.top&&m.clientY<r.bottom);$('rail').classList.toggle('drop',snap);b.style.opacity=snap?.6:''};
+const up=()=>{['pointermove','pointerup','pointercancel','blur'].forEach((k,i)=>window.removeEventListener(k,i?up:mv));$('rail').classList.remove('drop');b.style.opacity='';if(!moved)return;snap?dock():keep()};
+window.addEventListener('pointermove',mv);['pointerup','pointercancel','blur'].forEach(k=>window.addEventListener(k,up))};
+function dock(){L.float=L.mini=0;if(!L.open)L.auto=1;openRail('side')}
+$('sdock').onclick=()=>{if(L.float)return dock();L.float=1;L.mini=0;if(L.auto)return closeRail();L.tab='flow';keep();rail()};
+$('smini').onclick=()=>{L.mini=L.mini?0:1;keep();rail()};
+// 用右下角拉大小後記住
+$('side').addEventListener('pointerup',()=>{if(!L.float||L.mini)return;const q=$('side').getBoundingClientRect();if(q.width&&(Math.abs(q.width-L.fw)>1||Math.abs(q.height-L.fh)>1)){L.fw=q.width;L.fh=q.height;keep()}});
+$('rbtn').onclick=()=>L.open?closeRail():openRail('flow');$('rx').onclick=closeRail;$('rfold').onclick=()=>{L.fold=L.fold?0:1;keep();rail()};
+$('r0').onclick=()=>{L.tab='flow';L.fold=L.auto=0;keep();rail()};$('r1').onclick=()=>{L.tab='side';L.fold=0;keep();rail()};
+let fkey='',fname='';
+function flow(){const f=S.flow||{files:[]},k=JSON.stringify(f);if(k===fkey)return;fkey=k;const b=$('fl'),top=b.scrollTop,ok=!!f.sections;$('fh').hidden=!f.files.length;$('fa').hidden=!ok;b.replaceChildren();
+const s=$('fs');s.replaceChildren();f.files.forEach(n=>{const o=el('option','',n);o.value=n;s.append(o)});s.value=f.name||'';$('fp').max=f.total||1;$('fp').value=f.done||0;
+if(f.error)return b.append(el('p','err',f.error));
+if(!ok)return b.append(el('p','empty','還沒有流程清單。先和 Claude 談好流程，再說「把這個流程建成清單」。'));
+let now=null;f.sections.forEach(g=>{if(g.title)b.append(el('h3','',g.title));g.items.forEach(i=>{const cur=!g.side&&f.now&&f.now.line===i.line,r=el('button','fi'+(cur?' now':'')+(/^(⏸|⚠)/.test(i.text)?' wait':'')),c=el('i');r.type='button';r.setAttribute('role','checkbox');r.setAttribute('aria-checked',i.done);r.style.marginLeft=i.depth*16+'px';r.style.width='calc(100% - '+i.depth*16+'px)';if(i.done)c.append(icon('done'));r.append(c,inline(el('span'),i.text));if(cur){r.title='目前做到這一項';now=r}
+r.onclick=()=>act('flow_check',{name:f.name,line:i.line,text:i.text,done:!i.done});b.append(r)})});
+if(f.name!==fname){fname=f.name;if(now)b.scrollTop=Math.max(0,now.offsetTop-b.offsetTop-60)}else b.scrollTop=top}
+$('fs').onchange=e=>act('flow_pick',{name:e.target.value});$('fo').onclick=()=>act('flow_open');
+function flowAdd(){const t=$('fin').value.trim();if(!t||!S.flow.name)return;$('fin').value='';act('flow_add',{name:S.flow.name,text:t})}
+$('fadd').onclick=flowAdd;$('fin').onkeydown=e=>{if(e.key==='Enter'&&!composing&&!e.isComposing&&e.keyCode!==229){e.preventDefault();flowAdd()}};
+$('fin').addEventListener('compositionstart',()=>composing=true);$('fin').addEventListener('compositionend',()=>setTimeout(()=>composing=false,60));
+window.addEventListener('load',()=>call('ready'));
+</script></body></html>
