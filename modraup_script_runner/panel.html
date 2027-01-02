@@ -31,7 +31,7 @@ form{position:relative;margin:0 12px 12px;border:1px solid var(--line);border-ra
 .tool summary{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tool{margin-bottom:6px}#ask{margin:0 12px 8px;max-height:55vh;overflow:auto}#ask:empty{display:none}#ask .card{border-color:var(--go);margin:0}#ask label{display:block;padding:4px 0}#ask input[type=text]{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:8px 0}
 textarea{display:block;width:100%;font:inherit;color:var(--ink);background:none;border:0;padding:4px 6px;resize:none;max-height:160px;outline:0}form:focus-within{border-color:var(--go)}
 #ctx{min-height:0;padding:0 6px;font-size:12px;color:var(--sub);border-radius:4px}#ctx[hidden]{display:none}#ctx.w1{color:var(--warn);background:var(--warnbg);border-color:currentColor}#ctx.w2{color:#fff;background:var(--bad);border-color:var(--bad)}@media(prefers-color-scheme:dark){#ctx.w2{color:#10141b}}
-.tip{margin:0 12px 8px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn);background:var(--warnbg);color:var(--warn);display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}.tip span{flex:1;min-width:0}.warn{color:var(--warn);margin:6px 0;overflow-wrap:anywhere}
+.tip{margin:0 12px 8px;padding:8px 12px;border-radius:8px;border:1px solid var(--warn);background:var(--warnbg);color:var(--warn);display:flex;gap:8px;align-items:center;overflow-wrap:anywhere}.tip span{flex:1;min-width:0}.ct{flex-wrap:wrap}.ct span{flex:1 1 100%}.warn{color:var(--warn);margin:6px 0;overflow-wrap:anywhere}
 .ps{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}.ps label{display:flex;gap:6px;align-items:center;font-size:13px}.ps input{font:inherit;width:110px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
 .qh{display:flex;align-items:center;justify-content:space-between}.qh h2{margin:0}.it{border-bottom:1px solid var(--line)}.it.on{background:var(--card)}.it.on .i2{white-space:normal}.il{display:block;width:100%;border:0;border-radius:4px;background:none;text-align:left;padding:6px 4px}.il:hover{background:var(--card)}.i1{display:flex;gap:10px;align-items:baseline}.i1 .name{flex:1;min-width:0}.i1 .name,.i2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.i1 .tm{flex:none;color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}.i2{display:block;font-size:13px;color:var(--sub)}.i2 .read,.i2 .ok{color:var(--ok)}.warnc{color:var(--warn)}.iw{padding:0 4px 4px}.iw .note{margin:4px 0 6px}.iw pre{margin:0 0 8px}.iw .row{margin-bottom:8px}
 .sm{min-height:0;padding:0 6px;font-size:12px;border-radius:4px;color:var(--sub)}.sm.sure{color:#fff}
@@ -46,7 +46,7 @@ textarea{display:block;width:100%;font:inherit;color:var(--ink);background:none;
 #side.float{position:fixed;z-index:20;border:1px solid var(--go);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.28);resize:both;overflow:hidden;min-width:220px;min-height:150px;max-width:100vw;max-height:100vh}#side.mini{min-height:0;height:auto!important;resize:none}#side.mini>:not(#sh){display:none}#smini{display:none}.float #smini{display:inline-block}
 footer{color:var(--sub);font-size:12px;padding:12px 0 0;overflow-wrap:anywhere}
 </style></head><body>
-<div id="mid"><div id="left"><header><div class="top"><div><span id="model"></span><br><span id="dirty"></span> <span id="saves"></span> <button id="pins" class="sm" type="button" hidden></button> <button id="ctx" type="button" hidden></button></div><button id="ubtn" type="button" title="復原：退回上一步，和 ModraUp 的 Cmd+Z 相同。要整次退回，請到「腳本與紀錄」點那一支">復原</button><button id="sbtn" type="button" title="分離結構：把選取的群組或散面依牆、樓板、梁、柱拆成獨立群組（先試算，確認後才改）">分離</button><button id="lbtn" type="button" aria-pressed="false" title="右側顯示腳本與 Ruby 主控台的輸出">輸出</button><button id="hbtn" type="button" aria-expanded="false">歷史</button><button id="new" type="button">新對話</button></div>
+<div id="mid"><div id="left"><header><div class="top"><div><span id="model"></span><br><span id="dirty"></span> <span id="kase" style="color:var(--warn)"></span> <span id="saves"></span> <button id="pins" class="sm" type="button" hidden></button> <button id="ctx" type="button" hidden></button></div><button id="ubtn" type="button" title="復原：退回上一步，和 ModraUp 的 Cmd+Z 相同。要整次退回，請到「腳本與紀錄」點那一支">復原</button><button id="sbtn" type="button" title="分離結構：把選取的群組或散面依牆、樓板、梁、柱拆成獨立群組（先試算，確認後才改）">分離</button><button id="lbtn" type="button" aria-pressed="false" title="右側顯示腳本與 Ruby 主控台的輸出">輸出</button><button id="hbtn" type="button" aria-expanded="false">歷史</button><button id="new" type="button">新對話</button></div>
 <nav role="tablist"><button type="button" role="tab" id="t0">對話</button><button type="button" role="tab" id="t1">腳本與紀錄</button><button type="button" id="rbtn" aria-pressed="false" title="右欄：流程清單與旁聊">清單</button></nav></header>
 <p id="msg" role="status"></p>
 <div class="view" id="v0" role="tabpanel"><div class="scroll" id="log"></div><div id="act" hidden><span class="spin"></span><span id="at" role="status"></span><button id="stopb" type="button"></button></div>
@@ -79,17 +79,18 @@ const b=[];while(i<L.length&&L[i].trim()&&!li.test(L[i])&&!/^\s*(```|\||#{1,6}\s
 // 參數欄：腳本開頭「# 參數：樓層=B1F」宣告的項目；改過的值留在 vals，重畫不會消失
 function fields(i,c,used){const v=vals[i.id]=vals[i.id]||{...used};if(!i.params||!i.params.length)return v;const p=el('div','ps');i.params.forEach(([k,d])=>{const l=el('label','',k),t=el('input');t.type='text';t.value=v[k]??d;t.placeholder=d;t.oninput=()=>v[k]=t.value;l.append(t);p.append(l)});c.append(p);return v}
 // 執行前的檢查：未存檔、模型不符要按第二次；正在編輯群組時按鈕直接寫明會離開群組
-function gate(i,c,word,run,extra){const m=S.model,leave=!!(i.root&&m.editing),bad=!!(i.target&&!m.name.normalize().startsWith(i.target.normalize())),why=[];
+function gate(i,c,word,run,extra){const m=S.model,leave=!!(i.root&&m.editing),now=S.chat.case.now,other=!!(i.case&&now&&i.case!==now),bad=!!(i.target&&!m.name.normalize().startsWith(i.target.normalize())),why=[];
 if(bad){why.push('模型不符');c.append(el('div','warn','這支腳本是給「'+i.target+'」開頭的模型，目前開的是「'+m.name+'」。'))}
+if(other){why.push('不同案');c.append(el('div','warn','這支是「'+i.case+'」的對話寫的，目前開的是「'+now+'」。'))}
 if(leave)c.append(el('div','warn','正在編輯「'+m.editing+'」。執行前會先離開群組，選取會取消。'));
 if(i.pc){why.push('可能會動到電腦');c.append(el('div','warn','⚠ 這支腳本可能會動到電腦（檔案、程式或網路），試算也不會還原。不是你要求的就不要執行；不確定請先問 Claude 它要做什麼。'))}if(i.mode==='modify'&&!i.trial&&m.dirty)why.push('尚未存檔');if(extra)why.push(extra);
 const k=word+why.join()+leave+i.id,ask=why.length&&sure.has(k),t=(leave?'離開群組並':'')+word;
-const g=btn(ask?why.join('、')+'，仍要'+t:t,ask?'go sure':'go',()=>{if(why.length&&!sure.has(k)){sure.add(k);draw();return}sure.delete(k);run(leave)});g.disabled=S.busy||i.mode==='bad';return g}
+const g=btn(ask?why.join('、')+'，仍要'+t:t,ask?'go sure':'go',()=>{if(why.length&&!sure.has(k)){sure.add(k);draw();return}sure.delete(k);run(leave,other)});g.disabled=S.busy||i.mode==='bad';return g}
 // 試算成功後的正式執行鍵；參數、模型和試算時不同就要重新試算
 function approveBtn(x,c,v){const t=(S.trials||{})[x.id];if(!t){c.append(el('div','note','要正式執行，請重新試算（模型改過，或面板重開過）。'));return null}
 if(!t.ok){c.append(el('div','warn','試算時的模型是「'+t.model+'」，要重新試算。'));return null}
 const diff=()=>!!v&&(x.params||[]).some(([k,d])=>((v[k]??'').trim()||d)!==t.values[k]),w=el('div','warn','參數和試算時不同，要重新試算。'),wait=!!(x.src&&S.chat.running);solid(x,c);if(t.steps>100)c.append(el('div','warn','估計約 '+t.steps+' 步，超過 ModraUp 的復原上限 100 步，做完不能整次復原。請先按「備份」。'));c.append(w);if(wait)c.append(el('div','note','等 Claude 看完試算結果，才能按正式執行。'));
-const g=gate({...x,trial:false},c,'同意並正式執行',leave=>call('run_script',JSON.stringify({id:x.id,approve:true,leave})));
+const g=gate({...x,trial:false,case:''},c,'同意並正式執行',leave=>call('run_script',JSON.stringify({id:x.id,approve:true,leave})));
 // 一改參數就停用，不必等畫面更新
 const chk=()=>{const d=diff();w.hidden=!d;g.disabled=S.busy||d||wait};chk();c.addEventListener('input',chk);return g}
 // 存檔要按兩次，第二次寫明檔名
@@ -100,7 +101,7 @@ function saves(){const w=$('saves');w.replaceChildren();if(!S.can_backup)return;
 function solid(i,c){if(i.paced===false)c.append(el('div','note','沒有分段：執行後中途不能停止。'))}
 function runRow(i,c,used){const s=S,v=fields(i,c,used),r=el('div','row');
 if(i.trial)c.append(el('div','note','先試算：跑完全部取消，模型不會改。看過結果再決定要不要正式執行。'));
-(i.risky||[]).forEach(t=>c.append(el('div','warn','注意：'+t+'。')));solid(i,c);const g=gate(i,c,i.trial?'試算':'執行',leave=>call('run_script',JSON.stringify({id:i.id,values:v,leave})));
+(i.risky||[]).forEach(t=>c.append(el('div','warn','注意：'+t+'。')));solid(i,c);const g=gate(i,c,i.trial?'試算':'執行',(leave,other)=>call('run_script',JSON.stringify({id:i.id,values:v,leave,other})));
 const k=btn('略過','',()=>call('skip_script',i.id));k.disabled=s.busy;r.append(g,k);c.append(r);return r}
 // 分段執行的進度；只換這一塊，不重畫對話
 function prog(){const p=S&&S.progress;document.querySelectorAll('.prog').forEach(d=>{d.replaceChildren();if(!p)return;const b=el('progress');b.max=p.total||1;b.value=p.done;b.setAttribute('aria-label','完成段數');d.append(el('div','','完成 '+p.done+'／'+p.total+' 段'+(p.name?'，接著做 '+p.name:'')),b);if(p.text)d.append(el('pre','',p.text))})}
@@ -108,11 +109,11 @@ function progress(p){if(!S)return;S.progress=p;prog();actLine()}
 let und=null;const undoing=p=>{und=p;actLine()};
 const halt=()=>{act('halt');if(S.progress)S.progress.stopping=true;actLine()};
 function busyCard(x){const c=el('div','card');c.append(el('span','tag '+x.mode,'執行中'),el('div','name',x.name),el('div','prog'));return c}
-function card(x){if(S.running===x.id)return busyCard(x);const live=S.queue.find(q=>q.id===x.id),c=el('div','card'),st=x.status==='waiting'?(live?'':'gone'):x.status;let v;
+function card(x){if(S.running===x.id)return busyCard(x);x={...x,case:x.case||S.chat.case.own};const live=S.queue.find(q=>q.id===x.id),c=el('div','card'),st=x.status==='waiting'?(live?'':'gone'):x.status;let v;
 c.append(el('span','tag '+(st||(x.pc?'modify':x.mode)),st?stt({...x,status:st}):MODE[x.mode]+(x.pc?'，可能會動到電腦':'')),el('div','name',x.name));if(!st&&x.updated)c.append(el('div','warn','內容已更新為 drafts 的新版'));v=btn(open.has(x.id)?'收起程式碼':'看程式碼','',()=>toggle(x.id));
 if(!st)runRow(live,c,x.values).append(v);else{const r=el('div','row');if(st!=='replaced'&&x.src&&x.mode!=='bad'){
 // 唯讀和試算的直接再跑；會修改的先放回待執行，再由使用者按「執行」
-if(x.mode==='read'||x.trial){const w=fields(x,c,x.values);if(st==='ok'&&x.phase==='trial'){const y=approveBtn(x,c,w);if(y)r.append(y)}const a=gate(x,c,x.trial?'重新試算':'再跑一次',leave=>act('rerun',{id:x.id,values:w,leave,pc:!!x.pc}));a.classList.remove('go');r.append(a)}
+if(x.mode==='read'||x.trial){const w=fields(x,c,x.values);if(st==='ok'&&x.phase==='trial'){const y=approveBtn(x,c,w);if(y)r.append(y)}const a=gate(x,c,x.trial?'重新試算':'再跑一次',(leave,other)=>act('rerun',{id:x.id,values:w,leave,other,pc:!!x.pc}));a.classList.remove('go');r.append(a)}
 else{const k='re'+x.id,two=st==='ok'&&sure.has(k),a=btn(two?'已經改過一次，仍要放回待執行':'再跑一次','',()=>{if(st==='ok'&&!sure.has(k)){sure.add(k);draw();return}sure.delete(k);act('rerun',{id:x.id,values:x.values})});a.disabled=S.busy;r.append(a)}}if(st==='ok'&&x.mode==='modify'&&x.phase!=='trial'&&S.model.dirty&&S.unsaved)r.append(saveBtn(x.id),backupBtn());r.append(v);c.append(r)}if(open.has(x.id))c.append(el('pre','',x.src));return c}
 const CFG={model_s:['model',[['','預設模型'],['fable','Fable'],['opus','Opus'],['sonnet','Sonnet'],['haiku','Haiku']]],effort:['effort',[['','預設深度'],['low','低'],['medium','中'],['high','高'],['xhigh','很高'],['max','最高']]],mode:['mode',[['default','每次詢問'],['acceptEdits','自動改檔'],['plan','先規劃'],['auto','自動']]]};
 Object.entries(CFG).forEach(([id,[k,o]])=>{const e=$(id);o.forEach(([v,t])=>{const x=el('option','',t);x.value=v;e.append(x)});e.onchange=()=>act('config',{key:k,value:e.value})});
@@ -135,7 +136,7 @@ function side(){const d=S.side;if(!d){sidekey='';return}$('sa').textContent=d.ab
 const k=JSON.stringify([d.messages,d.live,d.running]);if(k===sidekey)return;if(!sidekey)setTimeout(()=>$('sin').focus(),0);sidekey=k;const w=$('sm');w.replaceChildren();d.messages.forEach(m=>{if(m.role==='tool')return;w.append(m.role==='user'?el('div','m user',m.text):m.role==='error'?el('div','m err',m.text):md(el('div','m'),m.text))});if(d.live)w.append(md(el('div','m'),d.live));else if(d.running)w.append(el('div','note',(d.activity||'思考中')+'…'));w.scrollTop=w.scrollHeight}
 function chat(){const c=S.chat,ms=c.messages,b=$('log');
 // 訊息沒變就不重畫，保留使用者正在選取的文字
-const key=JSON.stringify([ms,S.speaking,c.running,c.can_side,!!(S.side&&S.side.running),S.queue.map(q=>q.id),S.busy,S.running,[...open],[...sure],S.model,S.trials,S.unsaved]);
+const key=JSON.stringify([ms,S.speaking,c.running,c.can_side,!!(S.side&&S.side.running),S.queue.map(q=>q.id),S.busy,S.running,[...open],[...sure],S.model,c.case,S.trials,S.unsaved]);
 if(key!==ckey){ckey=key;const op=new Set([...b.querySelectorAll('details[open]')].map(d=>d.dataset.k));b.replaceChildren();
 if(!ms.length){b.append(el('p','empty','直接用中文說要做什麼。碰到模型的工作，Claude 會寫腳本，你按「執行」後結果自動傳回給它。'));['我選取的是什麼？線條為什麼這麼多？','列出目前各圖層有多少物件','檢查我選的群組有沒有破口'].forEach(t=>b.append(btn(t,'',()=>{$('in').value=t;$('in').focus()}),el('br')))}
 const fold=(m,n,cls,label)=>{const d=el('details','m '+cls),k=''+m.mid;d.dataset.k=k;d.open=op.has(k);const u=el('summary');u.append(...label);d.append(u);return d};
@@ -154,11 +155,18 @@ actLine();
 Object.entries(CFG).forEach(([id,[k]])=>{if(document.activeElement!==$(id))$(id).value=c.config[k]});
 $('new').disabled=c.running||S.busy||!ms.length;$('sbtn').disabled=$('ubtn').disabled=S.busy;$('hbtn').disabled=c.running||S.busy;
 const q=$('chips');q.replaceChildren();c.files.forEach((f,i)=>{const x=el('span','chip',f),d=btn('×','',()=>act('detach',{index:i}));d.setAttribute('aria-label','移除 '+f);x.append(d);q.append(x)});sendBtn();ask();usage();side();flow();rail();const pn=ms.filter(m=>m.pin).length;$('pins').hidden=!pn;$('pins').textContent='釘選 '+pn}
+// 開了別案的模型時提示；不自動切換
+function caseTip(t){const k=S.chat.case;if(!k.tip)return;const d=el('div','tip ct'),un=k.tip==='unknown',off=S.busy||S.chat.running,add=(l,c,f)=>{const b=btn(l,c,f);b.disabled=off;d.append(b)};
+d.append(el('span','',un?'這段對話沒有記錄是哪一案。目前開的是「'+k.now+'」，是這一案的對話嗎？':'目前開的是「'+k.now+'」，這段對話是「'+k.own+'」的。'));
+if(un)add('是，記為「'+k.now+'」','go',()=>act('case_bind'));
+if(k.old){add('切到「'+k.now+'」的對話','go',()=>act('case_open',{id:k.old.id}));d.lastChild.title=k.old.title+'｜'+k.old.time}
+add('開新對話','',()=>act('case_new'));add('留在這裡','',()=>act('case_stay'));t.append(d)}
 // 上下文用量：超過門檻時在輸入框上方提示
 let vopen=false;const kilo=n=>n>=1e6?(n/1e6).toFixed(n%1e6?1:0)+' 百萬':Math.round(n/1000)+' 千';
 function usage(){const c=S.chat,x=c.context||{},b=$('ctx'),[w1,w2]=c.config.limits.split(',').map(Number),p=x.used&&x.window?Math.round(x.used/x.window*100):null,lv=p===null?0:p>=w2?2:p>=w1?1:0;
 b.hidden=!x.used&&!x.compacted;b.className=lv?'w'+lv:'';b.textContent=p!==null?'上下文 '+p+'%':x.used?'上下文 '+kilo(x.used):'上下文 已壓縮';b.title=x.used?'目前約 '+kilo(x.used)+' token'+(x.window?'，上限 '+kilo(x.window):''):'';
 const t=$('tips');t.replaceChildren();const tip=(s,l,f,off)=>{const d=el('div','tip'),k=btn(l,'',f);k.disabled=off;d.append(el('span','',s),k);t.append(d)};
+caseTip(t);
 if(S.alert)tip(S.alert,'知道了',()=>act('dismiss'));
 const v=S.update||{};if(v.state==='found'||v.state==='ready'){const d=el('div','tip'),n=el('details'),y=el('summary','','更新內容');n.open=vopen;n.ontoggle=()=>vopen=n.open;n.append(y,md(el('div','m'),v.note||'沒有說明'));const w=el('span','',(v.text?v.text+'。':'')+'有新版 v'+v.version+'（目前 v'+S.version+'）');w.append(n);const g=btn('更新','go',()=>act('update_get'));g.disabled=S.busy;d.append(w,g,btn('這版不要提醒','',()=>act('update_skip')));t.append(d)}
 else if(v.state==='manual')tip(v.text,'打開檔案位置',()=>act('update_show'));
@@ -198,7 +206,10 @@ $('sgo').onclick=sideAsk;$('sin').onkeydown=e=>{if(e.key==='Enter'&&!composing&&
 $('sin').addEventListener('compositionstart',()=>composing=true);$('sin').addEventListener('compositionend',()=>setTimeout(()=>composing=false,60));
 $('plus').onclick=()=>{if(menu==='plus')return hide();const c=S.chat;show('plus',[['附加檔案','從電腦選擇',()=>S.pick?act('pick'):$('file').click()],['附加模型畫面','目前的 3D 視角',()=>act('shot')],['修圖指示',c.guide?c.guide.name+'（'+c.guide.time+' 版），每次對話都會套用。按一下開啟':'沒有指示檔',()=>act('guide')],['工作資料夾',c.config.folder,()=>act('folder')],['Claude in Chrome',c.config.chrome?'已開啟，按一下關閉':'已關閉，按一下開啟',()=>act('config',{key:'chrome',value:!c.config.chrome})],['外部工具（MCP）',c.config.mcp?'已載入，按一下關閉（較快）':'未載入（較快），需要時按一下開啟',()=>act('config',{key:'mcp',value:!c.config.mcp})],['面板視窗',S.window?'獨立視窗：切到別的程式仍看得到。按一下改回浮在 ModraUp 上方':'浮在 ModraUp 上方，切到別的程式會隱藏。按一下改成獨立視窗（適合放第二螢幕）',()=>call('toggle_window',box.value)],['檢查新版','目前 v'+S.version+'。只從 GitHub 查版本，不會送出模型或對話',()=>act('update_check')],['每天自動檢查新版',S.update.auto?'已開啟，按一下關閉':'已關閉，按一下開啟',()=>act('update_auto',{value:!S.update.auto})],...(S.update.back?[['退回上一版 v'+S.update.back,'換回更新前備份的面板，重開 ModraUp 後生效',()=>act('update_back')]]:[])])};
 function restoreText(t){box.value=t;size()}
-$('hbtn').onclick=()=>{if(menu==='hist')return hide();tab=0;draw();const h=S.chat.history;show('hist',h.length?h.map(x=>[x.title,x.time+'｜'+x.folder,()=>act('open',{id:x.id})]):[['還沒有舊對話','',()=>{}]])};
+// 歷史標出哪一案；目前這案有舊對話時，可以只看這案的
+let only=false;function hist(){const a=S.chat.history,now=S.chat.case.now,m=a.filter(x=>x.case===now),can=now&&m.length&&m.length<a.length,h=can&&only?m:a,top=can?[[only?'顯示全部對話':'只看「'+now+'」的對話',only?'共 '+a.length+' 段':'共 '+m.length+' 段',()=>{only=!only;setTimeout(hist,0)}]]:[];
+show('hist',a.length?[...top,...h.map(x=>[x.title,x.time+'｜'+(x.case||'沒有記錄哪一案')+'｜'+x.folder,()=>act('open',{id:x.id})])]:[['還沒有舊對話','',()=>{}]])}
+$('hbtn').onclick=()=>{if(menu==='hist')return hide();tab=0;draw();hist()};
 function upload(fs){[...fs].forEach(f=>{if(f.size>20*1048576){$('msg').textContent=f.name+' 超過 20 MB，請用「附加檔案」選取';return}const r=new FileReader();r.onload=()=>act('upload',{name:f.name||'貼上的圖片.png',data:r.result.split(',')[1]});r.readAsDataURL(f)})}
 $('file').onchange=e=>{upload(e.target.files);e.target.value=''};
 window.addEventListener('dragover',e=>{e.preventDefault();$('f').classList.add('drop')});window.addEventListener('dragleave',()=>$('f').classList.remove('drop'));window.addEventListener('drop',e=>{e.preventDefault();$('f').classList.remove('drop');upload(e.dataTransfer.files)});
@@ -214,9 +225,9 @@ w.append(el('div','note',nt(x.note||x.desc)));if(can){const y=approveBtn({id:x.i
 if(x.undo){const k='undo'+x.step[0],two=sure.has(k),b=btn((two?'確定退回 ':'復原這次執行（')+(x.left||x.step[1])+(two?' 步':' 步）'),two?'go sure':'',()=>{if(!sure.has(k)){sure.add(k);draw();return}sure.delete(k);call('undo_run',x.step[0]);draw()}),r=el('div','row');b.disabled=S.busy;r.append(b);w.append(r)}
 else if(x.deep&&!x.undone)w.append(el('div','warn','這次共 '+x.step[1]+' 步，超過 ModraUp 的復原上限 100 步，不能整次復原。要退回請不要存檔，重新開啟執行前的檔案或備份。'));
 else if(x.step&&!x.undone)w.append(el('div','note','目前不能整次復原：可能已經用「復原」或 Cmd+Z 退掉、後面又執行過別的修改，或開的是別的模型。'));
-if(x.again&&!can){const i={...x,id:'log'+x.key},v=fields(i,w,x.values),r=el('div','row'),g=gate({...i,trial:true},w,x.mode==='read'?'再跑一次':'重新試算',leave=>act('rerun_log',{key:x.key,values:v,leave,pc:!!x.pc}));g.classList.remove('go');r.append(g);w.append(r)}
+if(x.again&&!can){const i={...x,id:'log'+x.key},v=fields(i,w,x.values),r=el('div','row'),g=gate({...i,trial:true},w,x.mode==='read'?'再跑一次':'重新試算',(leave,other)=>act('rerun_log',{key:x.key,values:v,leave,other,pc:!!x.pc}));g.classList.remove('go');r.append(g);w.append(r)}
 w.append(el('pre','',x.output||'（沒有輸出）'));return a}
-function draw(){const s=S;if(!$('v0').hidden){const b=$('log');spot={top:b.scrollTop,near:b.scrollHeight-b.scrollTop-b.clientHeight<80}}$('model').textContent=s.model.name;$('dirty').textContent=s.model.dirty?'有未存檔的變更':'';saves();$('msg').textContent=s.message||'';$('msg').style.color=/^已復原/.test(s.message||'')?'var(--ok)':'';
+function draw(){const s=S;if(!$('v0').hidden){const b=$('log');spot={top:b.scrollTop,near:b.scrollHeight-b.scrollTop-b.clientHeight<80}}$('model').textContent=s.model.name;$('dirty').textContent=s.model.dirty?'有未存檔的變更':'';const kc=s.chat.case;$('kase').textContent=kc.own&&kc.now&&kc.own!==kc.now?'對話是「'+kc.own+'」的':'';saves();$('msg').textContent=s.message||'';$('msg').style.color=/^已復原/.test(s.message||'')?'var(--ok)':'';
 [0,1].forEach(i=>{$('t'+i).setAttribute('aria-selected',tab===i);$('v'+i).hidden=tab!==i});const other=s.queue.filter(q=>!q.chat);$('t1').textContent='腳本與紀錄'+(other.length?'（'+other.length+'）':'');chat();
 $('qh').textContent='待執行（'+s.queue.length+'）';$('ver').textContent='v'+s.version+'｜'+s.base;const q=$('queue');q.replaceChildren();if(s.busy&&s.progress){const c=busyCard({mode:'read',name:'正在分段執行腳本'});c.append(btn('停止腳本','',halt));q.append(c)}if(!s.queue.length)q.append(el('p','empty','沒有待執行的腳本。放進 queue 資料夾的 .rb 也會出現在這裡。'));
 s.queue.forEach(i=>q.append(queueRow(i)));

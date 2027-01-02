@@ -633,7 +633,7 @@ ok('每個功能都有說明', H.items.all? { |g| g[:rows].all? { |r| r.size == 
 mo = over.(old: false); $pick = file.('電氣_v1_00.osk3d'); $box.clear; $yes = 7
 H.run('tool:overlay')
 ok('從總覽執行一樣先試算、要確認', $box.size == 1 && $box[0].include?('要照這個結果修改模型嗎') && mo.entities.length == 1, $box)
-ok('狀態與檢查直接回傳文字', H.run('status').include?('v3.11.1') && H.run('check').include?('外掛版本：3.11.1'))
+ok('狀態與檢查直接回傳文字', H.run('status').include?('v3.12.0') && H.run('check').include?('外掛版本：3.12.0'))
 ok('不在清單上的不執行', (H.run('tool:x') rescue $!.message).include?('沒有這個功能'))
 C.waiting.each { |x| C.withdraw(x[:id]) }
 ok('沒有腳本時說明', H.run('next') == '沒有待執行的腳本')
@@ -1255,6 +1255,47 @@ c = ScriptRunner::Chat.new(Dir.mktmpdir, File.join(ScriptRunner::ROOT, 'prompt.m
 c.send(:command); ok('工作資料夾就是資料夾時不多說', !c.instance_variable_get(:@sys).include?('# 檔案位置'))
 c.configure('folder', h); cmd = c.send(:command); sys = c.instance_variable_get(:@sys)
 ok('工作資料夾不同時告訴 Claude 完整位置', sys.include?(File.join(ScriptRunner::DRAFTS, 'xxx.rb')) && cmd.each_cons(2).include?(['--add-dir', ScriptRunner::BASE]), sys[-400..])
+
+puts '== v3.12.0：不同案的模型用不同對話'
+CH = ScriptRunner::Chat
+{ '/x/大樓_v1_2.skp' => '大樓', '大樓_v2_3.skp' => '大樓', '大樓_v1_2_備份_20270102_093253.skp' => '大樓', '廠房電氣_v1.skp' => '廠房電氣', 'Tower V2 final.skp' => 'Tower', '倉庫.skp' => '倉庫', '倉庫_備份_20270102_093253.skp' => '倉庫', 'v1_2.skp' => 'v1_2', '' => '', '（尚未存檔的新模型）' => '' }.each { |f, k| ok("案名 #{f}", CH.case_name(f) == k, CH.case_name(f)) }
+cdir = Dir.mktmpdir; kase = '大樓'; got = []
+mk = lambda { x = CH.new(cdir, File.join(ScriptRunner::ROOT, 'prompt.md'), -> { '/bin/echo' }); x.model_case = -> { kase }; x.define_singleton_method(:spawn) { |_| @pid = nil }; x.define_singleton_method(:write) { |d| got << d }; x }
+fin = lambda { |x, t = nil| x.send(:accept, t) if t; x.instance_variable_set(:@reply, { 'result' => 'x' }); x.send(:finish, nil) }
+src = ->(n) { "好\n```ruby\n# 檔名：#{n}.rb\nputs 1\n```" }
+c = mk.(); ok('空對話不提示', c.view[:case][:tip].nil?)
+c.send_text('整理大樓', ''); fin.(c, src.('甲')); sid = c.messages.last['script']['id']
+ok('第一則訊息記下是哪一案，同一案不提示', c.view[:case].slice(:own, :tip) == { :own => '大樓', :tip => nil } && c.case_of(sid) == '大樓', c.view[:case])
+ok('重開後仍記得', mk.().view[:case][:own] == '大樓')
+kase = ''; ok('沒有開模型或還沒存檔時不提示', c.view[:case][:tip].nil?)
+kase = '廠房'; v = c.view[:case]; ok('開別案就提示，不自動切換', v[:tip] == 'other' && v[:old].nil? && c.messages.any?, v)
+c.stay; ok('留在這裡後不再提示，案名不變', c.view[:case][:tip].nil? && c.view[:case][:own] == '大樓')
+c.send_text('看一下廠房', ''); c.send_text('排隊', ''); kase = '大樓'; fin.(c, src.('乙'))
+ok('留在這裡時寫的卡片記為當時的模型', c.messages.reverse.find { |m| m['script'] }['script']['case'] == '廠房')
+fin.(c, src.('丙')); ok('排隊的訊息用送出時的模型', c.messages.reverse.find { |m| m['script'] }['script']['case'] == '廠房')
+kase = '廠房'; c.reset; ok('開新對話：舊卡片仍記得是哪一案', c.view[:case][:tip].nil? && c.case_of(sid) == '大樓' && c.view[:history][0][:case] == '大樓', c.view[:history])
+c.send_text('整理廠房', ''); fin.(c); kase = '大樓'; v = c.view[:case]; ok('回到原本那案會找到舊對話', v[:tip] == 'other' && v[:old][:title] == '整理大樓', v)
+c.open_history(v[:old][:id]); ok('切換後接回那一案', c.view[:case][:own] == '大樓' && c.view[:case][:tip].nil? && c.view[:history].map { |h| h[:case] } == ['廠房'], c.view[:case])
+st = JSON.parse(File.read(File.join(cdir, 'state.json'))); st.delete('case'); st['messages'].each { |m| m['script']&.delete('case') }; File.write(File.join(cdir, 'state.json'), JSON.generate(st))
+c = mk.(); ok('以前的對話沒有記錄：先問，不自己認定', c.view[:case][:tip] == 'unknown' && c.case_of(sid) == '', c.view[:case])
+c.send_text('繼續', ''); fin.(c); ok('沒回答前送訊息也不認定', c.view[:case][:tip] == 'unknown')
+now = Time.now; real = Time.method(:now); Time.define_singleton_method(:now) { now }; c.send(:archive); c.send(:archive); Time.define_singleton_method(:now, real)
+ok('同一毫秒封存兩次不互相蓋掉', c.history.size == 3, c.history.size); Dir[File.join(cdir, 'history', '*.json')].sort.last(2).each { |f| File.delete(f) }; c.instance_variable_set(:@history, nil)
+c.bind_case; ok('回答後記下，舊卡片一起算這一案', c.view[:case][:own] == '大樓' && c.case_of(sid) == '大樓')
+kase = '廠房'; c.bind_case; ok('已經有案名就不能改記', c.view[:case][:own] == '大樓')
+
+Sketchup.reset; mo = Sketchup.active_model; mo.path = '/x/廠房_v1_0.skp'; was = SR.instance_variable_get(:@chat); SR.instance_variable_set(:@chat, c); c.model_case = -> { CH.case_name(C.model_path) }
+c.messages.clear; c.instance_variable_set(:@at, '大樓'); c.send(:accept, src.('丁')); sid = c.messages.last['script']['id']; SR.instance_variable_set(:@message, '')
+runs = -> { C.history.count { |h| h[:sid] == sid } }
+SR.send(:run_card, 'id' => sid); ok('別案的卡片沒看過警告就不執行', runs.().zero? && C.find(sid) && SR.instance_variable_get(:@message).include?('「大樓」'), SR.instance_variable_get(:@message))
+ok('告訴 Claude 現在是別案', SR.send(:context).include?('這段對話原本是「大樓」，現在開的是「廠房」'), SR.send(:context))
+SR.send(:run_card, 'id' => sid, 'other' => true); drain.() if defined?(drain)
+ok('看過警告就能執行', runs.() == 1, C.history[0])
+c.instance_variable_set(:@turn, false); SR.send(:rerun, 'id' => sid); ok('再跑一次也要先看過警告', C.history.count { |h| h[:script].include?('丁') } == 1)
+mo.path = '/x/大樓_v1_9.skp'; nid = c.messages.reverse.find { |m| m['script'] }['script']['id']; SR.send(:run_card, 'id' => nid); ok('同一案的新版本直接執行', C.history.count { |h| h[:script].include?('丁') } == 2, C.history[0])
+ok('同一案時不多說', !SR.send(:context).include?('這段對話原本'))
+n = c.messages.size; c.instance_variable_set(:@turn, true); SR.send(:chat_action, 'do' => 'case_new'); ok('回覆中不能換對話', c.messages.size == n); c.instance_variable_set(:@turn, false)
+SR.send(:chat_action, 'do' => 'case_new'); ok('提示的「開新對話」', c.messages.empty?); SR.instance_variable_set(:@chat, was)
 
 puts "\n共 #{$n} 項，失敗 #{$bad} 項"
 exit($bad.zero?)

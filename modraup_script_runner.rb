@@ -1,6 +1,6 @@
 # ModraUp Claude 面板：註冊檔。只負責登記名稱、版本與說明，功能在 modraup_script_runner/ 資料夾。
 module ScriptRunner
-  VERSION = '3.11.1' unless const_defined?(:VERSION, false)
+  VERSION = '3.12.0' unless const_defined?(:VERSION, false)
   ROOT = File.join(File.dirname(File.expand_path(__FILE__)), 'modraup_script_runner') unless const_defined?(:ROOT, false)
 
   unless defined?(@registered) && @registered

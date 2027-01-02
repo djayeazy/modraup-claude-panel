@@ -23,6 +23,17 @@ module ScriptRunner
     attr_reader :messages, :activity, :live, :ask, :config, :files, :commands, :session
     # 回傳目前模型要用的修圖指示檔路徑（陣列，通用在前、專用在後）；由介面設定
     attr_accessor :guide
+    # 回傳目前開著的模型是哪一案；由介面設定
+    attr_accessor :model_case
+
+    # 哪一案：檔名去掉版本與後面的字，例如 大樓_v1_2.skp 是「大樓」，同一案的各版本共用對話。還沒存檔時為空字串
+    def self.case_name(file)
+      name = Kit.u(File.basename(file.to_s, '.*'))
+      name = (name.unicode_normalize rescue name)
+      return '' if name.start_with?('（')
+      short = name.sub(/[\s_.-]+v\d.*\z/i, '').sub(/_備份_\d.*\z/, '')
+      short.empty? ? name : short
+    end
 
     # finder：回傳 claude 執行檔路徑；測試時可換掉
     def initialize(dir, prompt_file, finder = nil)
@@ -49,7 +60,7 @@ module ScriptRunner
 
     def view
       { :messages => @messages, :running => running?, :activity => @activity, :live => @live, :ask => @ask && @ask[:view],
-        :config => @config, :files => @files.map { |f| File.basename(f) }, :commands => @commands, :queued => @queue.size, :history => history, :context => @context, :halted => @halted && !running? ? true : false, :scroll => [@conv, @sent], :guide => guide_info, :can_compact => !@session.nil? && !running?, :can_side => !@session.nil?,
+        :config => @config, :files => @files.map { |f| File.basename(f) }, :commands => @commands, :queued => @queue.size, :history => history, :context => @context, :halted => @halted && !running? ? true : false, :scroll => [@conv, @sent], :guide => guide_info, :case => case_info, :can_compact => !@session.nil? && !running?, :can_side => !@session.nil?,
         :since => @turn && @since ? (@since.to_f * 1000).round : nil }
     end
 
@@ -79,11 +90,47 @@ module ScriptRunner
       save
     end
 
+    # ---- 哪一案 ----
+
+    def now_case
+      @model_case ? @model_case.call.to_s : ''
+    end
+
+    # :own 這段對話是哪一案，:now 目前模型是哪一案，:tip 要不要提示（other 不同案、unknown 沒有記錄），:old 目前這案最近的舊對話
+    def case_info
+      own = @case.to_s
+      now = now_case
+      tip = own.empty? ? 'unknown' : 'other' unless now.empty? || own == now || @messages.empty? || @stay.include?(now)
+      { :own => own, :now => now, :tip => tip, :old => tip && history.find { |h| h[:case] == now } }
+    end
+
+    # 使用者回答提示。bind：沒有記錄的舊對話記為目前這案；stay：留在這段對話，換對話前不再提示
+    def bind_case
+      return unless @case.to_s.empty? && !now_case.empty?
+      @case = now_case
+      save
+    end
+
+    def stay
+      @stay |= [now_case]
+    end
+
+    # 這張卡片是給哪一案的；不知道時為空字串
+    def case_of(id)
+      m = @messages.find { |x| x['script'] && x['script']['id'] == id }
+      return (m['script']['case'] || @case).to_s if m
+      history
+      @filed[id].to_s
+    end
+
     def history
+      @filed = {} unless @history
       @history ||= Dir[File.join(@dir, 'history', '*.json')].sort.reverse.first(40).map do |f|
         d = JSON.parse(File.read(f, :encoding => 'UTF-8')) rescue next
         id = File.basename(f, '.json')
-        { :id => id, :title => title(d['messages'] || []), :time => id.sub(/\A(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d).*/, '\1-\2-\3 \4:\5'), :folder => File.basename(d['folder'].to_s) }
+        # 舊對話裡還沒執行的卡片仍在待執行清單，記下是哪一案
+        (d['messages'] || []).each { |m| (s = m['script']) && s['status'] == 'waiting' && @filed[s['id']] = s['case'] || d['case'] }
+        { :id => id, :case => d['case'].to_s, :title => title(d['messages'] || []), :time => id.sub(/\A(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d).*/, '\1-\2-\3 \4:\5'), :folder => File.basename(d['folder'].to_s) }
       end.compact
     end
 
@@ -136,6 +183,7 @@ module ScriptRunner
       text = text.to_s.strip
       return if text.empty? && @files.empty?
       return reset if text == '/clear'
+      @case = now_case if @messages.empty? && !now_case.empty?
       files = @files
       @files = []
       @readable |= files
@@ -295,7 +343,7 @@ module ScriptRunner
     def resume
       return if running? || !@halted
       @sent += 1
-      return start(@queue.shift) unless @queue.empty?
+      return start(*@queue.shift) unless @queue.empty?
       push('user', '繼續')
       start('請繼續剛才被停止的工作。')
     end
@@ -367,12 +415,14 @@ module ScriptRunner
     end
 
     def deliver(prompt)
-      @queue << prompt
-      start(@queue.shift) unless running?
+      @queue << [prompt, now_case]
+      start(*@queue.shift) unless running?
       nil
     end
 
-    def start(prompt)
+    # at：送出時開著的是哪一案，這次回覆的腳本卡都記為這一案
+    def start(prompt, at = now_case)
+      @at = at
       @claude ||= @finder.call
       return push('error', '找不到 Claude Code。請先在終端機安裝並登入，再重開 ModraUp。') unless @claude
       if alive?
@@ -619,7 +669,7 @@ module ScriptRunner
       @compacting = false
       save
       @halted = @stopped ? true : false
-      start(@queue.shift) unless @queue.empty? || @halted
+      start(*@queue.shift) unless @queue.empty? || @halted
     end
 
     # 找出第一支有「# 檔名：」的腳本，放進佇列；其他程式碼區塊只顯示
@@ -627,7 +677,7 @@ module ScriptRunner
       src = text.scan(BLOCK).map(&:first).find { |s| s =~ NAME }
       return accept_draft(text) unless src
       body = text.sub(/^```ruby[ \t]*\r?\n#{Regexp.escape(src)}^```[ \t]*$/, '').strip
-      push('assistant', body, 'script' => card(Core.enqueue(src[NAME, 1], src), src))
+      push('assistant', body, 'script' => tagged(card(Core.enqueue(src[NAME, 1], src), src)))
     end
 
     # 回覆只寫〔腳本卡：drafts/檔名.rb〕時，內容由檔案讀入
@@ -649,7 +699,11 @@ module ScriptRunner
         s['status'] = 'replaced'
         @messages.reject! { |x| x.equal?(m) } if m['again']
       end
-      push('assistant', body, 'script' => card(Core.enqueue(name, src), src).merge('draft' => name))
+      push('assistant', body, 'script' => tagged(card(Core.enqueue(name, src), src).merge('draft' => name)))
+    end
+
+    def tagged(s)
+      @at.to_s.empty? ? s : s.merge('case' => @at)
     end
 
     def card(item, src)
@@ -676,6 +730,8 @@ module ScriptRunner
       @queue = []
       @halted = false
       @session = d['session']
+      @case = d['case']
+      @stay = []
       @messages = d['messages'] || []
       # 舊對話的訊息沒有編號，補上；時間沒有記過，不補
       @mid = @messages.map { |m| m['mid'].to_i }.max.to_i
@@ -686,7 +742,7 @@ module ScriptRunner
     end
 
     def snapshot
-      { 'session' => @session, 'folder' => @config['folder'], 'readable' => @readable, 'context' => @context, 'messages' => @messages }
+      { 'session' => @session, 'case' => @case, 'folder' => @config['folder'], 'readable' => @readable, 'context' => @context, 'messages' => @messages }
     end
 
     def save
@@ -694,8 +750,12 @@ module ScriptRunner
     end
 
     def archive
-      write_json("history/#{Time.now.strftime('%Y%m%d_%H%M%S_%L')}.json", snapshot) unless @messages.empty?
       @history = nil
+      return if @messages.empty?
+      # 同一毫秒已有封存就換下一個名稱，不蓋掉別段對話
+      t = Time.now
+      t += 0.001 while File.exist?(File.join(@dir, name = "history/#{t.strftime('%Y%m%d_%H%M%S_%L')}.json"))
+      write_json(name, snapshot)
     end
 
     def write_json(name, data)

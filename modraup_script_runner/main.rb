@@ -14,6 +14,7 @@ module ScriptRunner
       Core.setup
       @chat = Chat.new(File.join(BASE, 'chat'), File.join(ROOT, 'prompt.md'))
       @chat.guide = lambda { guide_files }
+      @chat.model_case = lambda { Chat.case_name(Core.model_path) }
       @side = SideChat.new(File.join(BASE, 'chat', 'side'), File.join(ROOT, 'prompt.md'))
       @flow = Flow.new(File.join(BASE, 'MD'), saved('flow')) { |n| keep('flow', n) }
       @layout = saved('layout')
@@ -57,6 +58,8 @@ module ScriptRunner
       return puts('Claude 面板：此版 ModraUp 沒有確認視窗，基於安全不執行') unless ui?(:messagebox)
       kind = it[:mode] == 'modify' ? '會修改模型' : '未偵測到修改指令'
       kind += "\n注意：#{PC_WARN}" if it[:pc]
+      from = other_case(@chat.case_of(it[:id]))
+      kind += "\n注意：這支是「#{from}」的對話寫的，目前開的是「#{@chat.now_case}」" if from
       dirty = Core.model_info[:dirty] ? "\n注意：模型有未存檔的變更" : ''
       ans = UI.messagebox("要執行這支腳本嗎？\n\n#{it[:name]}\n#{kind}#{dirty}\n\n#{it[:note]}", defined?(MB_YESNO) ? MB_YESNO : 4)
       return puts('Claude 面板：未執行，檔案留在 queue') unless ans == (defined?(IDYES) ? IDYES : 6)
@@ -247,7 +250,7 @@ module ScriptRunner
       d.add_action_callback('layout') { |_, text| keep_layout(text.to_s) }
       d.add_action_callback('widen') { |_, json| widen(JSON.parse(json.to_s)) }
       d.add_action_callback('clear_log') { |_| @out.clear; @dialog.execute_script('logClear()') if @dialog }
-      d.add_action_callback('run_script') { |_, json| a = JSON.parse(json.to_s); a['approve'] ? approve(a['id'].to_s, a['leave'] == true) : execute(a['id'].to_s, a['values'], a['leave'] == true) }
+      d.add_action_callback('run_script') { |_, json| a = JSON.parse(json.to_s); a['approve'] ? approve(a['id'].to_s, a['leave'] == true) : run_card(a) }
       d.add_action_callback('skip_script') { |_, id| skip(id.to_s) }
       d.add_action_callback('chat') { |_, json| chat_action(JSON.parse(json.to_s)) }
       d.add_action_callback('open_folder') { |_| open_folder }
@@ -256,6 +259,25 @@ module ScriptRunner
       d.add_action_callback('split') { |_| later { split_tool } }
       d.set_html(Asset.read(File.join(ROOT, 'panel.html')))
       d
+    end
+
+    def run_card(a)
+      id = a['id'].to_s
+      return refresh if foreign(@chat.case_of(id), a)
+      execute(id, a['values'], a['leave'] == true)
+    end
+
+    # 卡片是別案的就回傳那一案的名稱；有一邊不知道就不判斷
+    def other_case(from)
+      now = @chat.now_case
+      from unless from.empty? || now.empty? || from == now
+    end
+
+    # 別案的卡片要看過警告才執行。面板按鍵已經會問，這裡擋的是畫面還沒更新、模型剛換掉的情況
+    def foreign(from, a)
+      return false if a['other'] == true || !other_case(from)
+      @message = "這支是「#{from}」的腳本，目前開的是「#{@chat.now_case}」，沒有執行。看過卡片上的警告再按"
+      true
     end
 
     # 先讓面板顯示「執行中」，再開始執行
@@ -496,9 +518,11 @@ module ScriptRunner
     # 唯讀與試算腳本直接再跑；會修改的、或 drafts 內容已更新的，先回到待執行讓使用者看過再按
     def rerun(a)
       return if Core.busy? || @pending
+      from = @chat.case_of(a['id'].to_s)
       it = @chat.rerun(a['id'].to_s)
       @chat.remember(it[:id], a['values']) if it
       return if it && careful(it, a)
+      return if it && (it[:mode] == 'read' || it[:trial]) && foreign(from, a)
       execute(it[:id], a['values'], a['leave'] == true) if it && (it[:mode] == 'read' || it[:trial]) && !it[:changed]
     end
 
@@ -507,6 +531,7 @@ module ScriptRunner
       return if Core.busy? || @pending
       row, src = Core.again(a['key'].to_s)
       return rerun(a.merge('id' => row[:sid])) if @chat.mine?(row[:sid])
+      return if foreign(Chat.case_name(row[:model]), a)
       fresh = Core.draft(row[:script])
       it = Core.enqueue(row[:script], fresh || src)
       if fresh && fresh != src
@@ -543,6 +568,12 @@ module ScriptRunner
       when 'new'
         @side.close
         @chat.reset
+      when 'case_open', 'case_new'
+        return if Core.busy? || @pending || @chat.running?
+        @side.close
+        a['do'] == 'case_open' ? @chat.open_history(a['id']) : @chat.reset
+      when 'case_bind' then @chat.bind_case
+      when 'case_stay' then @chat.stay
       when 'rerun' then rerun(a)
       when 'rerun_log' then rerun_log(a)
       when 'flow_pick' then @flow.pick(a['name'])
@@ -625,6 +656,8 @@ module ScriptRunner
       return '沒有開啟模型' unless m
       info = Core.model_info
       out = ["模型：#{info[:name]}#{info[:dirty] ? '（有未存檔的變更）' : ''}"]
+      kase = @chat.case_info
+      out << "注意：這段對話原本是「#{kase[:own]}」，現在開的是「#{kase[:now]}」。不要沿用「#{kase[:own]}」的樓層、圖層、尺寸與判斷規則，需要的先查" unless kase[:own].empty? || kase[:now].empty? || kase[:own] == kase[:now]
       path = m.active_path
       path = nil if path && path.empty?
       out << "正在編輯：#{path ? path.map { |e| label(e) + pid(e) }.join(' > ') : '最外層'}"
@@ -759,7 +792,7 @@ module ScriptRunner
     def refresh
       return unless @dialog && @dialog.visible?
       state = { :version => VERSION, :base => BASE, :model => Core.model_info.merge(:editing => editing), :alert => @watch.text, :window => @window, :trials => Core.trials, :unsaved => unsaved, :busy => Core.busy? || !!@pending, :busy_since => @busy_since, :running => @running, :progress => Core.progress, :message => @message.to_s, :log_on => @log_on,
-                :queue => Core.waiting.map { |x| x.reject { |k, _| k == :path }.merge(:chat => @chat.mine?(x[:id])) }, :history => Core.rows, :undoing => @running == 'undo',
+                :queue => Core.waiting.map { |x| x.reject { |k, _| k == :path }.merge(:chat => @chat.mine?(x[:id]), :case => @chat.case_of(x[:id])) }, :history => Core.rows.map { |r| r.merge(:case => @chat.mine?(r[:sid]) ? @chat.case_of(r[:sid]) : Chat.case_name(r[:model])) }, :undoing => @running == 'undo',
                 :chat => @chat.view, :side => @side.view, :flow => @flow.view, :layout => @layout, :update => @update.view, :speaking => speaking, :can_backup => !Core.model_path.empty?, :pick => ui?(:openpanel) }
       @dialog.execute_script("render(#{JSON.generate(state).gsub('</', '<\\/').gsub("\u2028", '\\u2028').gsub("\u2029", '\\u2029')})")
       push_log
