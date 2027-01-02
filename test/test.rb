@@ -15,6 +15,7 @@ end
 Sketchup.reset
 load File.expand_path('../modraup_script_runner.rb', __dir__)
 C = ScriptRunner::Core
+ScriptRunner::Settings['自動檢查新版'] = false # 測試不連網
 K = ScriptRunner::Kit
 OLD = ARGV[0]
 $n = $bad = 0
@@ -632,7 +633,7 @@ ok('每個功能都有說明', H.items.all? { |g| g[:rows].all? { |r| r.size == 
 mo = over.(old: false); $pick = file.('電氣_v1_00.osk3d'); $box.clear; $yes = 7
 H.run('tool:overlay')
 ok('從總覽執行一樣先試算、要確認', $box.size == 1 && $box[0].include?('要照這個結果修改模型嗎') && mo.entities.length == 1, $box)
-ok('狀態與檢查直接回傳文字', H.run('status').include?('v3.10.0') && H.run('check').include?('外掛版本：3.10.0'))
+ok('狀態與檢查直接回傳文字', H.run('status').include?('v3.11.1') && H.run('check').include?('外掛版本：3.11.1'))
 ok('不在清單上的不執行', (H.run('tool:x') rescue $!.message).include?('沒有這個功能'))
 C.waiting.each { |x| C.withdraw(x[:id]) }
 ok('沒有腳本時說明', H.run('next') == '沒有待執行的腳本')
@@ -1174,6 +1175,86 @@ ok('可以限定範圍', ov.(sq.(0, 0, 0), sq.(500, 500, 0), [50, 50], [60, 60])
 Sketchup.reset; f = Build.floor('B1F'); [0, 1].each { |i| g = Build.sub(f, i.zero? ? '板' : '板_原圖'); Build.face(g.definition.entities, sq.(0, 0, 0), 0.1) }
 ok('略過原圖群組', K.overlap_count(f).zero?)
 r = script("f = MK.floor('B1F'); puts MK.overlap_count(f)"); ok('腳本可用、算唯讀', r[:text] == '0' && C.history[0][:mode] == 'read', r)
+
+puts '== v3.11.0：個人設定與一鍵更新'
+ST = ScriptRunner::Settings; UP = ScriptRunner::Update
+Sketchup.reset; m = Sketchup.active_model; ST['模型檔名開頭'] = 'demo_v1'
+ok('檔名開頭依設定檔檢查', script('MK.guard!')[:status] == 'ok' && (m.path = '/x/別的.osk3d'; script('MK.guard!')[:text].include?('demo_v1')))
+ok('卡片也標示要用的模型', (x = C.enqueue('卡', 'MK.guard!'); C.skip(x[:id]); x[:target] == 'demo_v1'), x)
+File.write(ST::FILE, '{壞'); r = script('MK.guard!'); ok('設定檔壞掉時停止，不當成沒有限制', r[:status] == 'stopped' && r[:text].include?('設定.json'), r)
+File.write(ST::FILE, '{}'); ok('沒設就不限定', script('MK.guard!')[:status] == 'ok'); ST['自動檢查新版'] = false
+
+wrk = Dir.mktmpdir; home = File.join(wrk, 'Plugins'); FileUtils.mkdir_p(home)
+src = File.expand_path('..', __dir__); FileUtils.cp_r([File.join(src, 'modraup_script_runner.rb'), File.join(src, 'modraup_script_runner')], home)
+now = ScriptRunner::VERSION; nv = '99.0.0'
+pack = lambda do |name, extra = nil, ver = nv|
+  d = Dir.mktmpdir; FileUtils.cp_r(Dir[File.join(home, '*')], d)
+  f = File.join(d, 'modraup_script_runner.rb'); File.write(f, File.read(f).sub(/VERSION = '[\d.]+'/, "VERSION = '#{ver}'"))
+  extra&.call(d); out = File.join(wrk, name); system('/usr/bin/zip', '-qry', out, '.', :chdir => d); out
+end
+good = pack.('good.rbz')
+# 假的 GitHub：不連網，把檔案複製到下載位置
+gh = { :rbz => good, :json => nil, :ok => true, :urls => [] }
+rel = lambda do |v = nv, h = {}|
+  n = "modraup_claude_panel_v#{v.tr('.', '_')}.rbz"
+  { 'tag_name' => "v#{v}", 'body' => '說明', 'assets' => [{ 'name' => n, 'size' => 9, 'digest' => "sha256:#{Digest::SHA256.file(gh[:rbz]).hexdigest}", 'browser_download_url' => "https://github.com/#{UP::REPO}/releases/download/v#{v}/#{n}" }.merge(h)] }
+end
+fetch = lambda do |url, to|
+  gh[:urls] << url; js = File.join(wrk, 'l.json'); File.write(js, gh[:json].is_a?(String) ? gh[:json] : JSON.generate(gh[:json] || rel.()))
+  Process.spawn(gh[:ok] ? '/bin/cp' : '/usr/bin/false', url == UP::API ? js : gh[:rbz], to)
+end
+$inst = nil
+Sketchup.define_singleton_method(:install_from_archive) { |f| $inst.call(f) }
+unpack = ->(f) { system('/usr/bin/unzip', '-qqo', f, '-d', home) }
+cnt = 0; make = -> { UP.new(File.join(wrk, "u#{cnt += 1}"), now, home, fetch) }
+wait = ->(u) { 200.times { break unless u.busy?; u.poll; sleep 0.01 }; u }
+found = -> { u = make.(); u.check; wait.(u) }
+u = found.(); ok('找到新版並附更新內容', u.state == :found && u.view[:version] == nv && u.view[:note] == '說明', u.view)
+ok('只連自己的儲存庫', gh[:urls].all? { |x| x.start_with?("https://api.github.com/repos/#{UP::REPO}/") }, gh[:urls])
+gh[:json] = rel.(now); u = found.(); ok('已是最新版會說明', u.state == :latest && u.text.include?(now), u.view)
+gh[:json] = rel.('3.9.9'); ok('版本用數字比較，舊版不提醒', found.().state == :latest)
+{ '別的網址' => { 'browser_download_url' => 'https://evil.example/a.rbz' }, '沒有指紋' => { 'digest' => nil }, '檔案太大' => { 'size' => 9**12 } }.each { |k, h| gh[:json] = rel.(nv, h); u = found.(); ok("#{k}就不下載", u.state == :error && (u.download; !u.busy?), u.view) }
+gh[:json] = rel.().merge('prerelease' => true); ok('測試版不提醒', found.().state == :latest)
+['<html>', '[]', '{"tag_name":"v99.0.0","assets":[1]}'].each { |s| gh[:json] = s; ok("看不懂的回應不當機 #{s[0, 8]}", %i[error latest].include?(found.().state)) }
+gh[:json] = nil; gh[:ok] = false; ok('沒有網路時說明', found.().text.include?('連不上')); u = make.(); u.check(true); wait.(u); ok('自動檢查失敗不打擾', u.state == :idle && u.text.empty?, u.view)
+gh[:ok] = true
+get = ->(f) { gh[:rbz] = f; u = found.(); u.download; wait.(u) }
+u = get.(good); ok('下載後核對通過', u.state == :ready, u.view)
+u = found.(); gh[:rbz] = pack.('other.rbz', ->(d) { File.write(File.join(d, 'modraup_script_runner/x.rb'), '1') }); u.download; wait.(u)
+ok('指紋不符就刪除、不安裝', u.state == :found && u.text.include?('不一致') && Dir[File.join(wrk, "u#{cnt}", '*.rbz')].empty?, u.view)
+{ '夾帶別的外掛' => [->(d) { File.write(File.join(d, 'evil.rb'), '1') }, '不該有'], '捷徑' => [->(d) { File.symlink('/etc/hosts', File.join(d, 'modraup_script_runner/a.rb')) }, '捷徑'],
+  '語法錯誤' => [->(d) { File.write(File.join(d, 'modraup_script_runner/hub.rb'), 'def (') }, 'hub.rb'], '缺檔' => [->(d) { FileUtils.rm(File.join(d, 'modraup_script_runner/main.rb')) }, '不完整'] }.each do |k, (f, t)|
+  u = get.(pack.("#{k}.rbz", f)); ok("安裝檔有問題就不裝：#{k}", u.state == :found && u.text.include?(t), u.view)
+end
+u = get.(pack.('ver.rbz', nil, '98.0.0')); ok('安裝檔版本要和標示相同', u.text.include?('98.0.0'), u.view)
+
+$inst = ->(_) { raise Interrupt }; u = get.(good); e = (u.install; nil) rescue $!
+ok('使用者取消安裝，版本不變', e.is_a?(K::Stop) && e.message.include?('取消') && u.on_disk == now && u.state == :ready, e)
+$inst = ->(_) { raise 'x' }; shown = []; u = get.(good); u.define_singleton_method(:reveal) { shown << 1 }; u.install
+ok('自動裝不了就改成手動安裝', u.state == :manual && u.text.include?('擴充功能管理員') && shown == [1] && u.on_disk == now, u.view)
+unpack.(good); ok('手動裝好後會發現', u.view[:state] == :done && u.text.include?('重開'), u.view)
+FileUtils.rm_rf(Dir[File.join(home, '*')]); FileUtils.cp_r([File.join(src, 'modraup_script_runner.rb'), File.join(src, 'modraup_script_runner')], home)
+$inst = unpack; u = get.(good); u.install; dir = File.join(wrk, "u#{cnt}")
+ok('一鍵安裝完成，提醒重開', u.state == :done && u.on_disk == nv && Dir[File.join(dir, "backup_v#{now}_*.rbz")].size == 1, u.view)
+ok('重開前介面仍用舊檔', ScriptRunner::Asset.read(File.join(ScriptRunner::ROOT, 'panel.html')).include?('update_get'))
+u2 = UP.new(dir, nv, home, fetch); ok('更新後可以退回上一版', u2.view[:back] == now, u2.view)
+u2.restore; ok('退回後回到舊版，且不再提醒那一版', u2.on_disk == now && u2.state == :done && ST['略過的版本'] == nv, u2.view)
+gh[:rbz] = good; u = UP.new(dir, now, home, fetch); u.check(true); wait.(u); ok('略過的版本自動檢查不提醒', u.state == :idle); u.check; wait.(u); ok('手動檢查仍看得到', u.state == :found, u.view)
+u.skip; File.delete(File.join(dir, 'last.txt')); ST['自動檢查新版'] = false; u.auto; ok('關掉自動檢查就不連網', !u.busy?)
+ST['自動檢查新版'] = true; u.auto; ok('開啟時一天查一次', u.busy?); wait.(u); u.auto; ok('當天不重複查', !u.busy?); ST['自動檢查新版'] = false
+
+keep = SR.instance_variable_get(:@update); u = make.(); SR.instance_variable_set(:@update, u); u.check; wait.(u)
+SR.send(:chat_action, 'do' => 'update_get'); 200.times { break if u.state == :done; SR.send(:update_step); sleep 0.01 }
+ok('按一次「更新」就下載並裝好', u.state == :done, u.view); SR.instance_variable_set(:@update, keep)
+
+puts '== v3.11.1：資料集中在 ruby/'
+h = Dir.mktmpdir; top = File.join(h, 'Documents/modraup'); FileUtils.mkdir_p(File.join(top, 'ruby/tools'))
+ok('ruby/ 裡沒有資料時用原位置', ScriptRunner.data_dir(h) == top)
+FileUtils.mkdir_p([File.join(top, 'ruby/drafts'), File.join(top, 'drafts')]); ok('資料在 ruby/ 就用 ruby/，外層有空資料夾也一樣', ScriptRunner.data_dir(h) == File.join(top, 'ruby'))
+c = ScriptRunner::Chat.new(Dir.mktmpdir, File.join(ScriptRunner::ROOT, 'prompt.md'), -> { '/bin/echo' }); c.instance_variable_set(:@claude, '/bin/echo')
+c.send(:command); ok('工作資料夾就是資料夾時不多說', !c.instance_variable_get(:@sys).include?('# 檔案位置'))
+c.configure('folder', h); cmd = c.send(:command); sys = c.instance_variable_get(:@sys)
+ok('工作資料夾不同時告訴 Claude 完整位置', sys.include?(File.join(ScriptRunner::DRAFTS, 'xxx.rb')) && cmd.each_cons(2).include?(['--add-dir', ScriptRunner::BASE]), sys[-400..])
 
 puts "\n共 #{$n} 項，失敗 #{$bad} 項"
 exit($bad.zero?)

@@ -1,5 +1,6 @@
 # 介面：面板、選單、更新計時器。計時器只更新清單與讀取 Claude 的回覆，絕不執行腳本。
 require File.join(File.dirname(File.expand_path(__FILE__)), 'core.rb')
+require File.join(File.dirname(File.expand_path(__FILE__)), 'update.rb')
 require File.join(File.dirname(File.expand_path(__FILE__)), 'chat.rb')
 require File.join(File.dirname(File.expand_path(__FILE__)), 'output.rb')
 require File.join(File.dirname(File.expand_path(__FILE__)), 'tools.rb')
@@ -18,6 +19,7 @@ module ScriptRunner
       @layout = saved('layout')
       @out = Output.new
       @watch = Watch.new
+      @update = Update.new
       @window = defined?(Sketchup) && Sketchup.respond_to?(:read_default) ? Sketchup.read_default('modraup_claude.script_runner', 'window', false) == true : false
       @log_on = defined?(Sketchup) && Sketchup.respond_to?(:read_default) ? Sketchup.read_default('modraup_claude.script_runner', 'log_on', false) == true : false
       Core.live_hook = lambda { |t| @out.add('script', t); push_log }
@@ -36,6 +38,11 @@ module ScriptRunner
       else
         @dialog = build
         @dialog.show
+      end
+      begin
+        @update.auto
+      rescue StandardError => e
+        puts "Claude 面板：沒有檢查新版（#{e.message}）"
       end
       refresh
       nil
@@ -247,7 +254,7 @@ module ScriptRunner
       d.add_action_callback('undo') { |_| later { undo_one } }
       d.add_action_callback('undo_run') { |_, key| later { undo_run(key.to_s) } }
       d.add_action_callback('split') { |_| later { split_tool } }
-      d.set_html(File.read(File.join(ROOT, 'panel.html'), :encoding => 'UTF-8'))
+      d.set_html(Asset.read(File.join(ROOT, 'panel.html')))
       d
     end
 
@@ -554,6 +561,12 @@ module ScriptRunner
       when 'side_stop' then @side.stop
       when 'side_close' then @side.close
       when 'dismiss' then @watch.dismiss
+      when 'update_check' then @update.check
+      when 'update_get' then later { @update.state == :ready ? @update.install : @update.download }
+      when 'update_skip' then @update.skip
+      when 'update_back' then later { @update.restore }
+      when 'update_show' then @update.reveal
+      when 'update_auto' then Settings['自動檢查新版'] = a['value'] == true
       when 'open'
         @side.close
         @chat.open_history(a['id'])
@@ -747,7 +760,7 @@ module ScriptRunner
       return unless @dialog && @dialog.visible?
       state = { :version => VERSION, :base => BASE, :model => Core.model_info.merge(:editing => editing), :alert => @watch.text, :window => @window, :trials => Core.trials, :unsaved => unsaved, :busy => Core.busy? || !!@pending, :busy_since => @busy_since, :running => @running, :progress => Core.progress, :message => @message.to_s, :log_on => @log_on,
                 :queue => Core.waiting.map { |x| x.reject { |k, _| k == :path }.merge(:chat => @chat.mine?(x[:id])) }, :history => Core.rows, :undoing => @running == 'undo',
-                :chat => @chat.view, :side => @side.view, :flow => @flow.view, :layout => @layout, :speaking => speaking, :can_backup => !Core.model_path.empty?, :pick => ui?(:openpanel) }
+                :chat => @chat.view, :side => @side.view, :flow => @flow.view, :layout => @layout, :update => @update.view, :speaking => speaking, :can_backup => !Core.model_path.empty?, :pick => ui?(:openpanel) }
       @dialog.execute_script("render(#{JSON.generate(state).gsub('</', '<\\/').gsub("\u2028", '\\u2028').gsub("\u2029", '\\u2029')})")
       push_log
     end
@@ -761,6 +774,7 @@ module ScriptRunner
     def tick
       return if @timer.nil? || Core.busy? || @pending
       @watch.check
+      update_step
       @chat.sync_drafts
       ids = Core.waiting.map { |x| x[:id] }
       fresh = (ids - @known).reject { |i| @chat.mine?(i) }
@@ -770,6 +784,13 @@ module ScriptRunner
       UI.stop_timer(@timer) if ui?(:stop_timer)
       @timer = nil
       puts "Claude 面板：清單更新已停止（#{e.message}），可用 ScriptRunner.show 重新開啟面板"
+    end
+
+    # 下載並檢查完就接著安裝；使用者已經按過「更新」
+    def update_step
+      @update.install if @update.poll && @update.state == :ready
+    rescue StandardError => e
+      @message = "更新沒有完成：#{e.message}"
     end
 
     def add_menu

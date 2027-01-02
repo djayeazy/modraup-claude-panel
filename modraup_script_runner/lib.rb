@@ -6,7 +6,6 @@ module ScriptRunner
     # 預期內的停止：執行器印「停止」加原因，狀態記為 stopped
     class Stop < StandardError; end
 
-    PREFIX = '' # MK.guard! 不寫參數時的檔名開頭；空白＝不限定
     FLOOR = /\A(FS|B\d+F|GL|\d+FL|RF\d*)\z/
     KINDS = %w[柱 梁 牆 樓板].freeze
     BLOCK = { :max_faces => 60, :min_big => 0.5, :min_thin => 0.2 }.freeze
@@ -217,8 +216,13 @@ module ScriptRunner
         Sketchup.active_model.find_entity_by_persistent_id(Integer(id)) || stop!("找不到 ID #{id} 的物件，可能已被刪除或重建")
       end
 
+      # MK.guard! 不寫參數時的檔名開頭，在 modraup/設定.json 的「模型檔名開頭」；沒設就不限定
+      def prefix
+        u(Settings['模型檔名開頭'])
+      end
+
       # 執行前檢查；通過時回傳模型。prefix：模型檔名開頭，例如 MK.guard!('電氣_v1')
-      def guard!(prefix = PREFIX)
+      def guard!(prefix = self.prefix)
         m = Sketchup.active_model
         stop!('沒有開啟模型') unless m
         stop!('請先按 Esc 回到最外層再執行') if m.active_path && !m.active_path.empty?

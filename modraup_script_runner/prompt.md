@@ -56,7 +56,7 @@
 
 # 共用函式庫 MK（腳本內直接用，優先使用，不要重寫同樣的程式）
 查詢（不改模型）：
-- `MK.guard!` 檢查是否在最外層，回傳 model；要限定模型就寫檔名開頭，例如 `MK.guard!('電氣_v1')`。`MK.param('名稱')` 取參數，`MK.find_pid(ID)` 找回物件。`MK.floor('B1F')` 樓層群組，不是剛好 1 個就停止；`MK.floors` 全部樓層由下往上。
+- `MK.guard!` 檢查是否在最外層，以及檔名是否符合 modraup/設定.json 的「模型檔名開頭」（沒設就不限定），回傳 model；要限定別的模型就寫檔名開頭，例如 `MK.guard!('電氣_v1')`。`MK.param('名稱')` 取參數，`MK.find_pid(ID)` 找回物件。`MK.floor('B1F')` 樓層群組，不是剛好 1 個就停止；`MK.floors` 全部樓層由下往上。
 - `MK.loose_groups(樓層)` 第一層散面依相連分組：`[{:faces, :n, :lo, :hi, :size}]`，單位 m。`MK.classify(size)` → 柱／樓板／梁／牆／其他。
 - `MK.each_def(樓層陣列) { |fl, defs| defs.each { |d| d[:defn], d[:t], d[:scale], d[:shared] } }` 每個定義只走一次，略過管子與 MEP；`:shared` 為真表示改了別處也會變。
 - `MK.hidden_plan(entities, scale)` 虛線（隱藏邊、柔化邊）分類：可刪（兩側同平面、同材質）、曲面、細長面等，只試算。

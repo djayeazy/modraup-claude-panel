@@ -42,7 +42,8 @@ module ScriptRunner
         cmd = UI::Command.new('Claude 功能總覽') { show }
         cmd.tooltip = 'Claude 功能總覽'
         cmd.status_bar_text = '列出 Claude 面板和所有功能'
-        cmd.small_icon = cmd.large_icon = File.join(ROOT, 'hub.svg')
+        own = File.join(BASE, 'icon.svg') # 想換圖示就放這個檔案，更新不會洗掉
+        cmd.small_icon = cmd.large_icon = File.file?(own) ? own : File.join(ROOT, 'hub.svg')
         @bar = UI::Toolbar.new('Claude 面板')
         @bar.add_item(cmd)
         @bar.get_last_state == TB_NEVER_SHOWN ? @bar.show : @bar.restore
@@ -57,7 +58,7 @@ module ScriptRunner
         ui.add_action_callback('ready') { |_| ui.execute_script("list(#{js(items)})") }
         # 功能可能會跳出選檔或確認視窗，等面板的回呼結束後再執行
         ui.add_action_callback('go') { |_, id| UI.start_timer(0.1, false) { go(ui, id.to_s) } }
-        ui.set_html(File.read(File.join(ROOT, 'hub.html'), :encoding => 'UTF-8'))
+        ui.set_html(Asset.read(File.join(ROOT, 'hub.html')))
         ui
       end
 

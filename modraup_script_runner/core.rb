@@ -12,7 +12,14 @@ require File.join(File.dirname(File.expand_path(__FILE__)), 'overlay.rb')
 require File.join(File.dirname(File.expand_path(__FILE__)), 'undo.rb')
 
 module ScriptRunner
-  BASE = File.join(File.expand_path('~'), 'Documents', 'modraup') unless const_defined?(:BASE, false)
+  # 資料放哪裡：modraup/ruby/ 裡已有 drafts 就用 ruby/（使用者把資料集中在那裡），否則用 modraup/
+  def self.data_dir(home)
+    top = File.join(home, 'Documents', 'modraup')
+    sub = File.join(top, 'ruby')
+    File.directory?(File.join(sub, 'drafts')) ? sub : top
+  end
+
+  BASE = data_dir(File.expand_path('~')) unless const_defined?(:BASE, false)
   DIRS = %w[queue done skipped log].map { |d| [d.to_sym, File.join(BASE, d)] }.to_h unless const_defined?(:DIRS, false)
 
   DRAFTS = File.join(BASE, 'drafts') unless const_defined?(:DRAFTS, false)
@@ -152,7 +159,7 @@ module ScriptRunner
       # 腳本自己寫明的條件：target 模型檔名開頭、root 要在最外層執行、params 可調整的參數 [[名稱, 預設值]]
       def needs(notes, code)
         guard = code.match(GUARD)
-        target = (guard && (guard[1] || Kit::PREFIX)) || notes.map { |l| l[MODEL, 1] }.compact.first
+        target = (guard && (guard[1] || (Kit.prefix rescue nil))) || notes.map { |l| l[MODEL, 1] }.compact.first
         line = notes.map { |l| l[PARAM, 1] }.compact.first.to_s
         params = line.split(/[｜|]/).map { |x| x.split(/[=＝]/, 2).map(&:strip) }.select { |k, v| v && !k.empty? }.first(6)
         trial = notes.any? { |l| l =~ TRIAL }

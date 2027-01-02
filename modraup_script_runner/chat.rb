@@ -337,7 +337,9 @@ module ScriptRunner
       sys = File.join(@dir, 'system_prompt.md')
       rules = File.join(BASE, 'CLAUDE.md')
       other = File.expand_path(@config['folder']) != File.expand_path(BASE)
-      body = File.read(@prompt_file, :encoding => 'UTF-8')
+      body = Asset.read(@prompt_file)
+      # 說明裡的 modraup/、drafts/ 都是指這裡；工作資料夾不同時，相對路徑會寫錯地方
+      body += "\n\n# 檔案位置\n上文的 modraup/、drafts/、MD/、data/、log/ 都在「#{BASE}」。工作資料夾是另一個（#{@config['folder']}），讀寫這些檔案一律用完整路徑，例如 #{File.join(DRAFTS, 'xxx.rb')}；腳本卡那一行仍寫〔腳本卡：drafts/xxx.rb〕。" if other
       # 工作資料夾就是 modraup 時，Claude Code 會自己讀 CLAUDE.md
       body += "\n\n# 使用者的模型說明（modraup/CLAUDE.md）\n#{File.read(rules, :encoding => 'UTF-8')}" if other && File.file?(rules)
       rule = guide_text
